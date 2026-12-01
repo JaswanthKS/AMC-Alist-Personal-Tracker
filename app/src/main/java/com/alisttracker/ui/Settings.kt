@@ -93,8 +93,13 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                 when (page) {
                     "account" -> {
                         SetCard {
-                            Text(user?.displayName ?: "Signed in with Google", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                            Text(user?.email ?: "", fontSize = 14.sp, color = Muted)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                ProfileAvatar(user?.photoUrl?.toString(), (user?.displayName?.firstOrNull() ?: user?.email?.firstOrNull() ?: '?'), 56.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(user?.displayName ?: "Signed in with Google", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                    Text(user?.email ?: "", fontSize = 14.sp, color = Muted, maxLines = 1)
+                                }
+                            }
                         }
                         SetCard {
                             SetTitle("Sync")
@@ -187,9 +192,7 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                         SetCard(Modifier.clickable { page = "account" }) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 val shown = user?.displayName?.substringBefore(' ').orEmpty()
-                                Box(Modifier.size(46.dp).clip(CircleShape).background(Red), contentAlignment = Alignment.Center) {
-                                    Text((shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?').uppercaseChar().toString(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                }
+                                ProfileAvatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 46.dp)
                                 Column(Modifier.weight(1f)) {
                                     Text(shown.ifBlank { "Your account" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                                     Text(user?.email ?: "Signed in with Google", fontSize = 13.sp, color = Muted, maxLines = 1)
@@ -316,5 +319,15 @@ private fun sendFeedback(context: android.content.Context, version: String) {
     val uri = android.net.Uri.parse("mailto:contact@spacecuriosity.com?subject=${android.net.Uri.encode("A-List Tracker feedback")}&body=${android.net.Uri.encode(body)}")
     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, uri)) }.onFailure {
         Toast.makeText(context, "No email app found. Write to contact@spacecuriosity.com", Toast.LENGTH_LONG).show()
+    }
+}
+
+/** The Google account photo in a circle, or the first letter of the name while it loads (or if there is none). */
+@Composable
+private fun ProfileAvatar(photoUrl: String?, letter: Char, size: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(Red), contentAlignment = Alignment.Center) {
+        Text(letter.uppercaseChar().toString(), color = Color.White, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold)
+        if (!photoUrl.isNullOrBlank() && photoUrl.startsWith("https://"))
+            coil.compose.AsyncImage(model = photoUrl, contentDescription = "Profile photo", modifier = Modifier.size(size), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
     }
 }
