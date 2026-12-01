@@ -52,7 +52,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Movie detail**: poster, cast, rating and overview from TMDB, with a gradient taken from the poster.
 - **Watchlist**: search TMDB, add movies, get release reminders, and convert a title into a logged visit.
 - **Home screen widget**: this month's visits and savings at a glance.
-- **Backup and sync**: JSON backup and restore, CSV export, duplicate finder, and Google sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes.
+- **Backup and sync**: JSON backup and restore, styled Excel export, duplicate finder, and Google sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes.
 
 ## Tech stack
 

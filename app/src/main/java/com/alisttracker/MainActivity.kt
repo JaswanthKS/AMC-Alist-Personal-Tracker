@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.alisttracker.data.Xlsx
 import com.alisttracker.data.*
 import com.alisttracker.ui.AppRoot
 import kotlinx.coroutines.flow.SharingStarted
@@ -167,49 +168,90 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         all.size
     }
 
-    private fun csvCell(v: Any?): String {
-        val t = v?.toString() ?: ""
-        return if (t.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + t.replace("\"", "\"\"") + "\"" else t
-    }
-
-    private fun writeCsv(uri: android.net.Uri, header: List<String>, rows: List<List<Any?>>) {
-        val sb = StringBuilder("\uFEFF")   // BOM so Excel/Sheets read it as UTF-8
-        sb.append(header.joinToString(",") { csvCell(it) }).append("\r\n")
-        rows.forEach { r -> sb.append(r.joinToString(",") { csvCell(it) }).append("\r\n") }
-        getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(sb.toString().toByteArray(Charsets.UTF_8)) }
-    }
-
     private val prettyDateFmt = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.US)
     private fun sheetDate(d: String) = runCatching { java.time.LocalDate.parse(d).format(prettyDateFmt) }.getOrDefault(d)
     private fun sheetDay(d: String) = runCatching { java.time.LocalDate.parse(d).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US) }.getOrDefault("")
     private fun sheetTime(t: String) = runCatching { java.time.LocalTime.parse(t).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)) }.getOrDefault(t)
     private fun money2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
 
-    /** AMC movie log, same columns as the "Movie Log" tab of the spreadsheet. */
-    suspend fun exportMoviesCsv(uri: android.net.Uri): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val all = dao.allMovies().filter { it.amc }.sortedWith(compareBy({ it.date }, { it.showtime }))
-        writeCsv(uri,
-            listOf("Date", "Day", "Movie Title", "Ticket Value", "Conv. Fee", "Total Value", "Format", "Language", "Theater", "Screen", "Showtime", "A-List", "Notes", "Swag / Freebies", "3D"),
-            all.map { m -> listOf(sheetDate(m.date), sheetDay(m.date), m.title, money2(m.ticket), money2(m.fee), money2(m.total),
-                m.format, m.language, m.theater, m.screen, sheetTime(m.showtime), m.alist, m.notes, m.swag, if (m.threeD) "TRUE" else "FALSE") })
-        all.size
-    }
+    /** One styled Excel workbook: Summary, Movie Log, Other Theatres and Membership tabs, laid out like the original tracker sheet. */
+    suspend fun exportXlsx(uri: android.net.Uri): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        fun hdr(vararg t: String) = t.map { Xlsx.Cell(it, Xlsx.S_HEADER) }
+        val amc = dao.allMovies().filter { it.amc }.sortedWith(compareBy({ it.date }, { it.showtime }))
+        val other = dao.allMovies().filter { !it.amc }.sortedBy { it.date }
+        fun d(s: String): Any? = runCatching { java.time.LocalDate.parse(s) }.getOrNull() ?: s
+        fun alt(i: Int) = i % 2 == 1
 
-    /** Non-AMC visits, same columns as the "Other Theatres" tab. */
-    suspend fun exportOtherCsv(uri: android.net.Uri): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val all = dao.allMovies().filter { !it.amc }.sortedBy { it.date }
-        writeCsv(uri, listOf("Date", "Day", "Movie Name", "Ticket Price", "Format", "Location", "Notes"),
-            all.map { m -> listOf(sheetDate(m.date), sheetDay(m.date), m.title, money2(m.total), sheetFmt(m), m.theater, m.notes) })
-        all.size
-    }
+        val logRows = mutableListOf(hdr("Date", "Day", "Movie Title", "Ticket Value", "Conv. Fee", "Total Value", "Format", "Language", "Theater", "Screen",
+            "Showtime", "A-List", "Notes", "Swag / Freebies", "Rating", "Concessions", "Paid with"))
+        amc.forEachIndexed { i, m ->
+            val z = alt(i); val r = i + 2
+            logRows += listOf(
+                Xlsx.Cell(d(m.date), if (z) Xlsx.S_DATE_ALT else Xlsx.S_DATE),
+                Xlsx.Cell(sheetDay(m.date), if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT),
+                Xlsx.Cell(m.title, if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT),
+                Xlsx.Cell(m.ticket, if (z) Xlsx.S_MONEY_ALT else Xlsx.S_MONEY),
+                Xlsx.Cell(m.fee, if (z) Xlsx.S_MONEY_ALT else Xlsx.S_MONEY),
+                Xlsx.Cell(m.ticket + m.fee, if (z) Xlsx.S_MONEY_ALT else Xlsx.S_MONEY, formula = "D$r+E$r"),
+                Xlsx.Cell(sheetFmt(m), Xlsx.S_PILL),
+                Xlsx.Cell(m.language, if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT),
+                Xlsx.Cell(m.theater, if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT),
+                Xlsx.Cell(m.screen, if (z) Xlsx.S_CENTER_ALT else Xlsx.S_CENTER),
+                Xlsx.Cell(sheetTime(m.showtime), if (z) Xlsx.S_CENTER_ALT else Xlsx.S_CENTER),
+                Xlsx.Cell(m.alist, if (z) Xlsx.S_CENTER_ALT else Xlsx.S_CENTER),
+                Xlsx.Cell(m.notes, if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT),
+                Xlsx.Cell(m.swag, if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT),
+                Xlsx.Cell(if (m.rating > 0) m.rating else null, if (z) Xlsx.S_INT_ALT else Xlsx.S_INT),
+                Xlsx.Cell(if (m.concessions > 0) m.concessions else null, if (z) Xlsx.S_MONEY_ALT else Xlsx.S_MONEY),
+                Xlsx.Cell(m.concessionsPay, if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT))
+        }
+        val logSheet = Xlsx.Sheet("Movie Log", listOf(12.0, 11.0, 38.0, 14.0, 12.0, 14.0, 16.0, 14.0, 28.0, 8.0, 12.0, 11.0, 40.0, 20.0, 8.0, 14.0, 14.0), logRows)
 
-    /** Membership payments laid out like the Dashboard grid (one row per year, Jan..Dec). */
-    suspend fun exportSubsCsv(uri: android.net.Uri): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val all = subs.value
-        val years = all.map { it.year }.distinct().sorted()
-        writeCsv(uri, listOf("Year", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
-            years.map { y -> listOf<Any?>(y) + (1..12).map { m -> all.find { it.year == y && it.month == m }?.let { money2(it.amount) } ?: "" } })
-        all.size
+        val otherRows = mutableListOf(hdr("Date", "Day", "Movie Name", "Ticket Price", "Format", "Location", "Notes"))
+        other.forEachIndexed { i, m ->
+            val z = alt(i)
+            otherRows += listOf(
+                Xlsx.Cell(d(m.date), if (z) Xlsx.S_DATE_ALT else Xlsx.S_DATE),
+                Xlsx.Cell(sheetDay(m.date), if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT),
+                Xlsx.Cell(m.title, if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT),
+                Xlsx.Cell(m.total, if (z) Xlsx.S_MONEY_ALT else Xlsx.S_MONEY),
+                Xlsx.Cell(sheetFmt(m), if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT),
+                Xlsx.Cell(m.theater, if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT),
+                Xlsx.Cell(m.notes, if (z) Xlsx.S_TEXT_ALT else Xlsx.S_TEXT))
+        }
+        val otherSheet = Xlsx.Sheet("Other Theatres", listOf(12.0, 11.0, 38.0, 14.0, 22.0, 30.0, 42.0), otherRows)
+
+        val allSubs = subs.value
+        val years = allSubs.map { it.year }.distinct().sorted()
+        val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        val subRows = mutableListOf(hdr("Year", *months.toTypedArray(), "Total"))
+        years.forEachIndexed { i, y ->
+            val z = alt(i); val r = i + 2
+            val vals = (1..12).map { m -> allSubs.find { it.year == y && it.month == m }?.amount }
+            subRows += listOf(Xlsx.Cell(y, if (z) Xlsx.S_INT_ALT else Xlsx.S_INT)) +
+                vals.map { Xlsx.Cell(it, if (z) Xlsx.S_MONEY_ALT else Xlsx.S_MONEY) } +
+                Xlsx.Cell(vals.filterNotNull().sum(), Xlsx.S_MONEY_BOLD, formula = "SUM(B$r:M$r)")
+        }
+        val subSheet = Xlsx.Sheet("Membership", listOf(8.0) + List(12) { 10.0 } + listOf(12.0), subRows)
+
+        val lastLog = amc.size + 1
+        val paid = allSubs.sumOf { it.amount }
+        val value = amc.sumOf { it.ticket + it.fee }
+        fun row(label: String, v: Any?, f: String?, money: Boolean) =
+            listOf(Xlsx.Cell(label, Xlsx.S_LABEL), Xlsx.Cell(v, if (money) Xlsx.S_MONEY_BOLD else Xlsx.S_INT, formula = f))
+        val sumRows = listOf(
+            listOf(Xlsx.Cell("A-List Tracker", Xlsx.S_TITLE)),
+            listOf(Xlsx.Cell("Exported " + java.time.LocalDate.now().format(prettyDateFmt) + ". Numbers update if you edit the other tabs.", Xlsx.S_NOTE)),
+            listOf(Xlsx.Cell(null)),
+            row("AMC movies watched", amc.size, "COUNTA('Movie Log'!C2:C${maxOf(lastLog, 2)})", false),
+            row("Other theatre visits", other.size, "COUNTA('Other Theatres'!C2:C${maxOf(other.size + 1, 2)})", false),
+            row("Total ticket value", value, "SUM('Movie Log'!F2:F${maxOf(lastLog, 2)})", true),
+            row("Membership paid", paid, "SUM(Membership!N2:N${maxOf(years.size + 1, 2)})", true),
+            row("Savings", value - paid, "B6-B7", true))
+        val sumSheet = Xlsx.Sheet("Summary", listOf(26.0, 16.0), sumRows, freezeHeader = false, filter = false, showGrid = false)
+
+        getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { Xlsx.write(it, listOf(sumSheet, logSheet, otherSheet, subSheet)) }
+        amc.size + other.size
     }
 
     private val sheetPrefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)

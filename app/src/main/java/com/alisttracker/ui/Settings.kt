@@ -60,22 +60,10 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
             Toast.makeText(ctx, if (n != null) "Backed up $n movies" else "Backup failed", Toast.LENGTH_LONG).show()
         }
     }
-    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+    val xlsxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
         if (uri != null) scope.launch {
-            val n = runCatching { vm.exportMoviesCsv(uri) }.getOrNull()
+            val n = runCatching { vm.exportXlsx(uri) }.getOrNull()
             Toast.makeText(ctx, if (n != null) "Exported $n movies" else "Export failed", Toast.LENGTH_LONG).show()
-        }
-    }
-    val otherCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) scope.launch {
-            val n = runCatching { vm.exportOtherCsv(uri) }.getOrNull()
-            Toast.makeText(ctx, if (n != null) "Exported $n other-theater visits" else "Export failed", Toast.LENGTH_LONG).show()
-        }
-    }
-    val subsCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) scope.launch {
-            val n = runCatching { vm.exportSubsCsv(uri) }.getOrNull()
-            Toast.makeText(ctx, if (n != null) "Exported $n payments" else "Export failed", Toast.LENGTH_LONG).show()
         }
     }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) pendingRestore = uri }
@@ -162,14 +150,10 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                     )
                 }
                 Section("Export to spreadsheet", Gold) {
-                    Text("A CSV copy of your movies and payments. Open the file in Excel or Google Sheets (File → Import). It's only a copy.", fontSize = 13.sp, color = Muted)
+                    Text("One Excel file laid out like your tracker sheet: a summary, your movie log, other theatres and membership payments, with colors, dates and dollar amounts. Opens in Excel and Google Sheets. It's only a copy.", fontSize = 13.sp, color = Muted)
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { csvLauncher.launch("alist-movies-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".csv") },
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) { Text("Movie Log tab (.csv)") }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { otherCsvLauncher.launch("alist-other-theatres-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".csv") }) { Text("Other Theatres tab (.csv)") }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { subsCsvLauncher.launch("alist-payments-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".csv") }) { Text("Subscription costs grid (.csv)") }
+                    Button(onClick = { xlsxLauncher.launch("A-List-Tracker-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".xlsx") },
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) { Text("Export to Excel (.xlsx)") }
                 }
                 Section("Movie data", Teal) {
                     Text("Posters, cast and synopsis come from TMDB. If something looks wrong everywhere, download it all again.", fontSize = 13.sp, color = Muted)

@@ -25,7 +25,7 @@ The app stores the movie visits you enter (title, date, theater, format, price, 
 
 ## Backups and exports
 
-If you create a JSON backup or CSV export, the file is saved or shared where you choose. The developer has no access to it.
+If you create a JSON backup or Excel export, the file is saved or shared where you choose. The developer has no access to it.
 
 ## Permissions
 
