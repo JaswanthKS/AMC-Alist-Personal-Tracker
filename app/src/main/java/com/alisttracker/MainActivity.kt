@@ -234,23 +234,109 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         }
         val subSheet = Xlsx.Sheet("Membership", listOf(8.0) + List(12) { 10.0 } + listOf(12.0), subRows)
 
-        val lastLog = amc.size + 1
+        // ---------- Dashboard: the same blocks as the old sheet's Dashboard tab, plus charts ----------
+        val grid = HashMap<Long, Xlsx.Cell>()
+        fun put(r: Int, c: Int, cell: Xlsx.Cell) { grid[r.toLong() * 100 + c] = cell }
+        fun sec(r: Int, c: Int, title: String, vararg heads: String) {   // a burgundy header; extra heads fill the next cells
+            put(r, c, Xlsx.Cell(title, Xlsx.S_SEC))
+            heads.forEachIndexed { i, h -> put(r, c + 1 + i, Xlsx.Cell(h, Xlsx.S_SEC)) }
+        }
+        val aMovies = amc.filter { it.alist == "Yes" }
+        val aValue = aMovies.sumOf { it.total }
         val paid = allSubs.sumOf { it.amount }
-        val value = amc.sumOf { it.ticket + it.fee }
-        fun row(label: String, v: Any?, f: String?, money: Boolean) =
-            listOf(Xlsx.Cell(label, Xlsx.S_LABEL), Xlsx.Cell(v, if (money) Xlsx.S_MONEY_BOLD else Xlsx.S_INT, formula = f))
-        val sumRows = listOf(
-            listOf(Xlsx.Cell("A-List Tracker", Xlsx.S_TITLE)),
-            listOf(Xlsx.Cell("Exported " + java.time.LocalDate.now().format(prettyDateFmt) + ". Numbers update if you edit the other tabs.", Xlsx.S_NOTE)),
-            listOf(Xlsx.Cell(null)),
-            row("AMC movies watched", amc.size, "COUNTA('Movie Log'!C2:C${maxOf(lastLog, 2)})", false),
-            row("Other theatre visits", other.size, "COUNTA('Other Theatres'!C2:C${maxOf(other.size + 1, 2)})", false),
-            row("Total ticket value", value, "SUM('Movie Log'!F2:F${maxOf(lastLog, 2)})", true),
-            row("Membership paid", paid, "SUM(Membership!N2:N${maxOf(years.size + 1, 2)})", true),
-            row("Savings", value - paid, "B6-B7", true))
-        val sumSheet = Xlsx.Sheet("Summary", listOf(26.0, 16.0), sumRows, freezeHeader = false, filter = false, showGrid = false)
+        val outOfPocket = amc.filter { it.alist == "No" }.sumOf { it.total }
+        val totalSpent = paid + outOfPocket
+        val ratings = amc.filter { it.rating > 0 }
+        val summary = listOf<Triple<String, Any?, Int>>(
+            Triple("Total Movies Watched", amc.size, Xlsx.S_INT),
+            Triple("A-List Movies", aMovies.size, Xlsx.S_INT),
+            Triple("A-List Ticket Value", aValue, Xlsx.S_MONEY),
+            Triple("Subscription Fees Paid", paid, Xlsx.S_MONEY),
+            Triple("A-List Total Savings", aValue - paid, Xlsx.S_MONEY_BOLD),
+            Triple("Out-of-Pocket Tickets", outOfPocket, Xlsx.S_MONEY),
+            Triple("Total Spent", totalSpent, Xlsx.S_MONEY),
+            Triple("Value per \$1 Spent", if (totalSpent > 0) aValue / totalSpent else null, Xlsx.S_DEC),
+            Triple("Movies with Freebies", amc.count { it.swag.isNotBlank() }, Xlsx.S_INT),
+            Triple("Gift Card Movies", amc.count { it.alist == "Gift Card" }, Xlsx.S_INT),
+            Triple("Gift Card Value", amc.filter { it.alist == "Gift Card" }.sumOf { it.total }, Xlsx.S_MONEY),
+            Triple("Voucher Movies", amc.count { it.alist == "Voucher" }, Xlsx.S_INT),
+            Triple("Voucher Value", amc.filter { it.alist == "Voucher" }.sumOf { it.total }, Xlsx.S_MONEY),
+            Triple("Concessions Spent", amc.sumOf { it.concessions }, Xlsx.S_MONEY),
+            Triple("Average Rating", if (ratings.isEmpty()) null else ratings.sumOf { it.rating }.toDouble() / ratings.size, Xlsx.S_DEC),
+            Triple("Other Theatre Visits", other.size, Xlsx.S_INT))
+        val top = 3   // first block header row (zero-based)
+        sec(top, 1, "Summary"); put(top, 2, Xlsx.Cell(null, Xlsx.S_SEC))
+        summary.forEachIndexed { i, (label, v, st) ->
+            put(top + 1 + i, 1, Xlsx.Cell(label, if (i % 2 == 0) Xlsx.S_LABEL else Xlsx.S_BOLD))
+            put(top + 1 + i, 2, Xlsx.Cell(v, st))
+        }
+        fun counts(sel: (Movie) -> String) = amc.groupingBy { sel(it).ifBlank { "Unknown" } }.eachCount().entries.sortedByDescending { it.value }
+        fun sums(sel: (Movie) -> String) = amc.groupBy { sel(it).ifBlank { "Unknown" } }.map { (k, v) -> k to v.sumOf { it.total } }.sortedByDescending { it.second }
+        val theaters = counts { it.theater }; val formats = counts { sheetFmt(it) }; val langs = counts { it.language }
+        fun countBlock(c: Int, title: String, rows: List<Map.Entry<String, Int>>) {
+            sec(top, c, title); put(top, c + 1, Xlsx.Cell(rows.sumOf { it.value }, Xlsx.S_SEC))
+            rows.forEachIndexed { i, e ->
+                put(top + 1 + i, c, Xlsx.Cell(e.key, if (i % 2 == 0) Xlsx.S_LABEL else Xlsx.S_BOLD))
+                put(top + 1 + i, c + 1, Xlsx.Cell(e.value, Xlsx.S_INT))
+            }
+        }
+        countBlock(4, "Theater Visits", theaters); countBlock(7, "Format Count", formats); countBlock(10, "Languages", langs)
+        val sec1Rows = maxOf(summary.size, theaters.size, formats.size, langs.size)
 
-        getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { Xlsx.write(it, listOf(sumSheet, logSheet, otherSheet, subSheet)) }
+        val r2 = top + sec1Rows + 3   // second row of blocks
+        fun valueBlock(c: Int, title: String, rows: List<Pair<String, Double>>) {
+            sec(r2, c, title); put(r2, c + 1, Xlsx.Cell(rows.sumOf { it.second }, Xlsx.S_SEC))
+            rows.forEachIndexed { i, (k, v) ->
+                put(r2 + 1 + i, c, Xlsx.Cell(k, if (i % 2 == 0) Xlsx.S_LABEL else Xlsx.S_BOLD))
+                put(r2 + 1 + i, c + 1, Xlsx.Cell(v, Xlsx.S_MONEY))
+            }
+        }
+        val valByTheater = sums { it.theater }; val valByFormat = sums { sheetFmt(it) }
+        val avgByFormat = amc.groupBy { sheetFmt(it).ifBlank { "Unknown" } }.map { (k, v) -> k to v.sumOf { it.total } / v.size }.sortedByDescending { it.second }
+        valueBlock(1, "Ticket Value by Theater", valByTheater)
+        valueBlock(4, "Ticket Value by Format", valByFormat)
+        valueBlock(7, "Avg Ticket by Format", avgByFormat)
+        val amcYears = amc.map { it.date.take(4) }.distinct().sorted()
+        sec(r2, 10, "Year in Review", "Movies", "Ticket Value", "Avg Ticket")
+        amcYears.forEachIndexed { i, y ->
+            val ms = amc.filter { it.date.startsWith(y) }
+            put(r2 + 1 + i, 10, Xlsx.Cell(y.toIntOrNull() ?: y, Xlsx.S_INT))
+            put(r2 + 1 + i, 11, Xlsx.Cell(ms.size, Xlsx.S_INT))
+            put(r2 + 1 + i, 12, Xlsx.Cell(ms.sumOf { it.total }, Xlsx.S_MONEY))
+            put(r2 + 1 + i, 13, Xlsx.Cell(if (ms.isEmpty()) null else ms.sumOf { it.total } / ms.size, Xlsx.S_MONEY))
+        }
+        val sec2Rows = maxOf(valByTheater.size, valByFormat.size, avgByFormat.size, amcYears.size)
+        val chartTop = r2 + sec2Rows + 3
+
+        // movies per month sheet (year rows, Jan..Dec)
+        val monthRows = mutableListOf(hdr("Year", *months.toTypedArray(), "Total"))
+        amcYears.forEachIndexed { i, y ->
+            val z = alt(i); val r = i + 2
+            val perMonth = (1..12).map { m -> amc.count { it.date.startsWith(y) && it.date.substring(5, 7).toIntOrNull() == m } }
+            monthRows += listOf(Xlsx.Cell(y.toIntOrNull() ?: y, if (z) Xlsx.S_INT_ALT else Xlsx.S_INT)) +
+                perMonth.map { Xlsx.Cell(if (it == 0) null else it, if (z) Xlsx.S_INT_ALT else Xlsx.S_INT) } +
+                Xlsx.Cell(perMonth.sum(), Xlsx.S_BOLD, formula = "SUM(B$r:M$r)")
+        }
+        val palette = listOf("9C3134", "4D9DE0", "2EC4B6", "FFC857", "A06CD5", "F2784B", "3DDC84")
+        val monthSheet = Xlsx.Sheet("Movies per Month", listOf(8.0) + List(12) { 7.0 } + listOf(9.0), monthRows, filter = false)
+
+        fun cref(sheet: String, col: String, r1: Int, r2_: Int) = "$sheet!\$$col\$$r1:\$$col\$$r2_"
+        fun colL(i: Int) = ('A' + i).toString()
+        val charts = mutableListOf<Xlsx.Chart>()
+        if (theaters.isNotEmpty()) charts += Xlsx.Chart("Theater Visits", cref("Dashboard", colL(4), top + 2, top + 1 + theaters.size),
+            listOf(Xlsx.Series(null, cref("Dashboard", colL(5), top + 2, top + 1 + theaters.size), "9C3134")), 1, chartTop, 5, chartTop + 18, horizontal = true)
+        if (formats.isNotEmpty()) charts += Xlsx.Chart("Format Count", cref("Dashboard", colL(7), top + 2, top + 1 + formats.size),
+            listOf(Xlsx.Series(null, cref("Dashboard", colL(8), top + 2, top + 1 + formats.size), "4D9DE0")), 5, chartTop, 10, chartTop + 18)
+        if (amcYears.isNotEmpty()) charts += Xlsx.Chart("Movies per Month", "'Movies per Month'!\$B\$1:\$M\$1",
+            amcYears.mapIndexed { i, _ -> Xlsx.Series("'Movies per Month'!\$A\$${i + 2}", "'Movies per Month'!\$B\$${i + 2}:\$M\$${i + 2}", palette[i % palette.size]) }, 10, chartTop, 14, chartTop + 18)
+        val maxRow = (grid.keys.maxOfOrNull { it / 100 } ?: 0L).toInt()
+        val dashRows = (0..maxOf(maxRow, chartTop)).map { r -> (0..13).map { c -> grid[r.toLong() * 100 + c] ?: Xlsx.Cell(null, Xlsx.S_DEFAULT) } }.toMutableList()
+        dashRows[1] = dashRows[1].toMutableList().also { it[1] = Xlsx.Cell("A-List Dashboard", Xlsx.S_TITLE) }
+        dashRows[2] = dashRows[2].toMutableList().also { it[1] = Xlsx.Cell("Snapshot of your data on " + java.time.LocalDate.now().format(prettyDateFmt) + ".", Xlsx.S_NOTE) }
+        val dashSheet = Xlsx.Sheet("Dashboard", listOf(2.0, 26.0, 14.0, 3.0, 28.0, 10.0, 3.0, 22.0, 10.0, 3.0, 14.0, 10.0, 14.0, 12.0), dashRows,
+            freezeHeader = false, filter = false, showGrid = false, charts = charts)
+
+        getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { Xlsx.write(it, listOf(dashSheet, logSheet, otherSheet, subSheet, monthSheet)) }
         amc.size + other.size
     }
 

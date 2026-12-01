@@ -27,9 +27,22 @@ object Xlsx {
     const val S_MONEY_BOLD = 14
     const val S_INT = 15
     const val S_INT_ALT = 16
+    const val S_SEC = 17
+    const val S_BOLD = 18
+    const val S_DEC = 19
 
     /** value: null (empty), String, Number, or Date (a LocalDate). formula: optional, with value as the cached result. */
     class Cell(val value: Any?, val style: Int = S_TEXT, val formula: String? = null)
+
+    /** A column chart. Refs look like Dashboard!$E$4:$E$9. Anchors are zero-based cell positions (column, row). */
+    class Chart(
+        val title: String,
+        val catRef: String,
+        val series: List<Series>,
+        val fromCol: Int, val fromRow: Int, val toCol: Int, val toRow: Int,
+        val horizontal: Boolean = false
+    )
+    class Series(val nameRef: String?, val valRef: String, val color: String)
 
     class Sheet(
         val name: String,
@@ -37,7 +50,8 @@ object Xlsx {
         val rows: List<List<Cell>>,
         val freezeHeader: Boolean = true,
         val filter: Boolean = true,
-        val showGrid: Boolean = true
+        val showGrid: Boolean = true,
+        val charts: List<Chart> = emptyList()
     )
 
     private fun esc(s: String): String {
@@ -77,7 +91,7 @@ object Xlsx {
     private fun sheetXml(s: Sheet): String {
         val sb = StringBuilder()
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
-        sb.append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">")
+        sb.append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
         sb.append("<sheetViews><sheetView workbookViewId=\"0\"${if (s.showGrid) "" else " showGridLines=\"0\""}>")
         if (s.freezeHeader) sb.append("<pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/>")
         sb.append("</sheetView></sheetViews>")
@@ -93,6 +107,7 @@ object Xlsx {
         sb.append("</sheetData>")
         if (s.filter && s.rows.isNotEmpty() && s.rows[0].isNotEmpty())
             sb.append("<autoFilter ref=\"A1:${colName(s.rows[0].size - 1)}${s.rows.size}\"/>")
+        if (s.charts.isNotEmpty()) sb.append("<drawing r:id=\"rId1\"/>")
         sb.append("</worksheet>")
         return sb.toString()
     }
@@ -115,7 +130,7 @@ object Xlsx {
 </fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="17">
+<cellXfs count="20">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf>
@@ -133,9 +148,50 @@ object Xlsx {
 <xf numFmtId="165" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/>
 <xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="1" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="2" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>"""
+
+    private fun chartXml(c: Chart): String {
+        val sb = StringBuilder()
+        sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+        sb.append("<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
+        sb.append("<c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:pPr><a:defRPr sz=\"1200\" b=\"1\"/></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"1200\" b=\"1\"/><a:t>${esc(c.title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title>")
+        sb.append("<c:autoTitleDeleted val=\"0\"/><c:plotArea><c:layout/>")
+        sb.append("<c:barChart><c:barDir val=\"${if (c.horizontal) "bar" else "col"}\"/><c:grouping val=\"clustered\"/><c:varyColors val=\"0\"/>")
+        c.series.forEachIndexed { i, se ->
+            sb.append("<c:ser><c:idx val=\"$i\"/><c:order val=\"$i\"/>")
+            if (se.nameRef != null) sb.append("<c:tx><c:strRef><c:f>${esc(se.nameRef)}</c:f></c:strRef></c:tx>")
+            sb.append("<c:spPr><a:solidFill><a:srgbClr val=\"${se.color}\"/></a:solidFill></c:spPr><c:invertIfNegative val=\"0\"/>")
+            sb.append("<c:cat><c:strRef><c:f>${esc(c.catRef)}</c:f></c:strRef></c:cat>")
+            sb.append("<c:val><c:numRef><c:f>${esc(se.valRef)}</c:f></c:numRef></c:val></c:ser>")
+        }
+        sb.append("<c:gapWidth val=\"60\"/><c:axId val=\"111\"/><c:axId val=\"222\"/></c:barChart>")
+        sb.append("<c:catAx><c:axId val=\"111\"/><c:scaling><c:orientation val=\"${if (c.horizontal) "maxMin" else "minMax"}\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"${if (c.horizontal) "l" else "b"}\"/><c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"222\"/><c:crosses val=\"autoZero\"/><c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/></c:catAx>")
+        sb.append("<c:valAx><c:axId val=\"222\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"${if (c.horizontal) "t" else "l"}\"/><c:majorGridlines/><c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"111\"/><c:crosses val=\"${if (c.horizontal) "max" else "autoZero"}\"/></c:valAx>")
+        sb.append("</c:plotArea>")
+        if (c.series.size > 1) sb.append("<c:legend><c:legendPos val=\"b\"/><c:overlay val=\"0\"/></c:legend>")
+        sb.append("<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"gap\"/></c:chart></c:chartSpace>")
+        return sb.toString()
+    }
+
+    private fun drawingXml(charts: List<Chart>): String {
+        val sb = StringBuilder()
+        sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+        sb.append("<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">")
+        charts.forEachIndexed { i, c ->
+            sb.append("<xdr:twoCellAnchor><xdr:from><xdr:col>${c.fromCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${c.fromRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>")
+            sb.append("<xdr:to><xdr:col>${c.toCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${c.toRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>")
+            sb.append("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"${i + 2}\" name=\"Chart ${i + 1}\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>")
+            sb.append("<xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm>")
+            sb.append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId${i + 1}\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>")
+        }
+        sb.append("</xdr:wsDr>")
+        return sb.toString()
+    }
 
     fun write(out: OutputStream, sheets: List<Sheet>) {
         ZipOutputStream(out).use { z ->
@@ -147,6 +203,8 @@ object Xlsx {
                 "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
                 "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>" +
                 sheets.indices.joinToString("") { "<Override PartName=\"/xl/worksheets/sheet${it + 1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" } +
+                sheets.withIndex().filter { it.value.charts.isNotEmpty() }.joinToString("") { "<Override PartName=\"/xl/drawings/drawing${it.index + 1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>" } +
+                (1..sheets.sumOf { it.charts.size }).joinToString("") { "<Override PartName=\"/xl/charts/chart$it.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>" } +
                 "</Types>")
             put("_rels/.rels", hdr + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
                 "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")
@@ -157,7 +215,21 @@ object Xlsx {
                 sheets.indices.joinToString("") { "<Relationship Id=\"rId${it + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet${it + 1}.xml\"/>" } +
                 "<Relationship Id=\"rId${sheets.size + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>")
             put("xl/styles.xml", STYLES)
-            sheets.forEachIndexed { i, s -> put("xl/worksheets/sheet${i + 1}.xml", sheetXml(s)) }
+            var chartNo = 0
+            sheets.forEachIndexed { i, s ->
+                put("xl/worksheets/sheet${i + 1}.xml", sheetXml(s))
+                if (s.charts.isNotEmpty()) {
+                    put("xl/worksheets/_rels/sheet${i + 1}.xml.rels", hdr + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing\" Target=\"../drawings/drawing${i + 1}.xml\"/></Relationships>")
+                    put("xl/drawings/drawing${i + 1}.xml", drawingXml(s.charts))
+                    val rels = StringBuilder(hdr + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">")
+                    s.charts.forEachIndexed { k, c ->
+                        chartNo++
+                        put("xl/charts/chart$chartNo.xml", chartXml(c))
+                        rels.append("<Relationship Id=\"rId${k + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"../charts/chart$chartNo.xml\"/>")
+                    }
+                    put("xl/drawings/_rels/drawing${i + 1}.xml.rels", rels.append("</Relationships>").toString())
+                }
+            }
         }
     }
 }
