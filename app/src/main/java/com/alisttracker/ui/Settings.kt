@@ -108,42 +108,76 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                     OutlinedButton(onClick = { scope.launch { dupList = vm.findDuplicates() } }) { Text("Find duplicate movies") }
                 }
                 Section("Backup & restore", Green) {
-                    Text("Save all your movies, payments and lists to one file. In the file picker choose Google Drive (or Downloads) as the place. Restore reads that file back.", fontSize = 13.sp, color = Muted)
+                    Text("Save all your movies, payments and lists to one file (an extra copy, on top of your account). In the file picker choose Google Drive (or Downloads). Restore reads that file back.", fontSize = 13.sp, color = Muted)
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = { backupLauncher.launch("alist-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".json") },
                         colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black)) { Text("Back up now") }
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Restore from a backup") }
                 }
-                Section("Google Sheets live sync", Teal) {
+                Section("Account & sync", Teal) {
+                    val user by vm.user.collectAsState()
+                    val status by vm.cloud.status.collectAsState()
+                    var confirmOut by remember { mutableStateOf(false) }
+                    var confirmDelete by remember { mutableStateOf(false) }
+                    var working by remember { mutableStateOf(false) }
+                    Text(user?.email ?: "Signed in", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Your movies are saved in your Google account and appear on every phone you sign in to. Changes sync by themselves, even if you were offline for a while.", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                    Text(status, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { vm.cloud.poke() }, colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.Black)) { Text("Sync now") }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = { confirmOut = true }, enabled = !working) { Text("Sign out") }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = { confirmDelete = true }, enabled = !working) { Text("Delete my cloud data", color = Red) }
+                    if (confirmOut) AlertDialog(
+                        onDismissRequest = { confirmOut = false },
+                        title = { Text("Sign out?") },
+                        text = { Text("Your movies stay safe in your account. This phone is cleared and fills up again when you sign back in.") },
+                        confirmButton = { TextButton(onClick = {
+                            confirmOut = false; working = true
+                            scope.launch {
+                                val ok = vm.cloud.signOutAndClear()
+                                if (ok) com.alisttracker.data.Auth.signOut(ctx)
+                                else Toast.makeText(ctx, "Couldn't finish saving to your account (no connection?). You are still signed in, nothing was removed.", Toast.LENGTH_LONG).show()
+                                working = false
+                            }
+                        }) { Text("Sign out") } },
+                        dismissButton = { TextButton(onClick = { confirmOut = false }) { Text("Cancel") } }
+                    )
+                    if (confirmDelete) AlertDialog(
+                        onDismissRequest = { confirmDelete = false },
+                        title = { Text("Delete your cloud data?") },
+                        text = { Text("This permanently deletes every movie, payment and list saved in your account for this app, and clears this phone. It cannot be undone. Make a backup file first if you want to keep a copy.") },
+                        confirmButton = { TextButton(onClick = {
+                            confirmDelete = false; working = true
+                            scope.launch {
+                                vm.cloud.deleteCloudData()
+                                    .onSuccess { com.alisttracker.data.Auth.signOut(ctx) }
+                                    .onFailure { Toast.makeText(ctx, "Couldn't delete: ${it.message ?: "error"}", Toast.LENGTH_LONG).show() }
+                                working = false
+                            }
+                        }) { Text("Delete", color = Red) } },
+                        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+                    )
+                }
+                Section("Import from Google Sheet", Teal) {
                     var url by remember { mutableStateOf(vm.syncUrl()) }
                     var secret by remember { mutableStateOf(vm.syncSecret()) }
-                    var auto by remember { mutableStateOf(vm.syncAuto()) }
-                    val status by vm.syncStatus.collectAsState()
-                    Text("Keeps your Google Sheet up to date. One-time setup: add the small script I gave you to your sheet, deploy it as a web app, then paste the link and your secret code here.", fontSize = 13.sp, color = Muted)
+                    var result by remember { mutableStateOf("") }
+                    var busy by remember { mutableStateOf(false) }
+                    Text("A one-time way to bring in visits from your old Google Sheet. It only adds visits the app doesn't have yet; it never changes or removes anything, and never writes to the sheet. Paste the web app link and secret code from the sheet's script.", fontSize = 13.sp, color = Muted)
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(url, { url = it; vm.saveSync(it, secret, auto) }, label = { Text("Web app link") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(url, { url = it; vm.saveSync(it, secret) }, label = { Text("Web app link") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(secret, { secret = it; vm.saveSync(url, it, auto) }, label = { Text("Secret code") }, singleLine = true,
+                    OutlinedTextField(secret, { secret = it; vm.saveSync(url, it) }, label = { Text("Secret code") }, singleLine = true,
                         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Sync automatically after every change", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Switch(auto, { auto = it; vm.saveSync(url, secret, it) })
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    var confirmRestore by remember { mutableStateOf(false) }
-                    Button(onClick = { vm.saveSync(url, secret, auto); vm.syncNow() }, colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.Black)) { Text("Sync now") }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { vm.saveSync(url, secret, auto); confirmRestore = true }) { Text("Restore from Sheet") }
-                    Text("Restore replaces everything on this phone with the sheet's data. It never changes the sheet.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
-                    if (confirmRestore) AlertDialog(
-                        onDismissRequest = { confirmRestore = false },
-                        title = { Text("Restore from Sheet?") },
-                        text = { Text("All visits on this phone will be replaced with what is in your Google Sheet. The sheet itself is not changed.") },
-                        confirmButton = { TextButton(onClick = { confirmRestore = false; vm.restoreFromSheet { } }) { Text("Restore") } },
-                        dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Cancel") } }
-                    )
-                    Text(status, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Button(enabled = !busy && url.isNotBlank(), onClick = {
+                        vm.saveSync(url, secret); busy = true; result = "Importing…"
+                        vm.importFromSheet { msg -> result = msg; busy = false }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.Black)) { Text("Import from Sheet") }
+                    if (result.isNotBlank()) Text(result, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
                 }
                 Section("Export to spreadsheet", Gold) {
                     Text("Same columns as your spreadsheet tabs. Open the file in Excel or Google Sheets (File → Import). It's a copy; it does not change your sheet.", fontSize = 13.sp, color = Muted)
@@ -164,7 +198,7 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                 }
                 Section("About", Gold) {
                     Text("A-List Tracker · $movieCount movies logged", color = Color.White)
-                    Text("Data is stored only on this phone.", fontSize = 12.sp, color = Muted)
+                    Text("Stored in your Google account and on this phone.", fontSize = 12.sp, color = Muted)
                 }
                 Spacer(Modifier.height(24.dp))
             }

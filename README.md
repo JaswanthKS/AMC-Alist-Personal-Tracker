@@ -16,7 +16,7 @@
 
 ## Overview
 
-Built as a personal replacement for an Excel tracker. Log every visit, see how much the membership has paid for itself, and look back on your year in movies. All data stays on your device, with optional two-way sync to your own Google Sheet.
+Built as a personal replacement for an Excel tracker. Log every visit, see how much the membership has paid for itself, and look back on your year in movies. Sign in with Google and your data syncs to your own private cloud account, so it follows you across phones and works offline.
 
 ## Contents
 
@@ -53,7 +53,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Movie detail**: poster, cast, rating and overview from TMDB, with a gradient taken from the poster.
 - **Watchlist**: search TMDB, add movies, get release reminders, and convert a title into a logged visit.
 - **Home screen widget**: this month's visits and savings at a glance.
-- **Backup and sync**: JSON backup and restore, CSV export, duplicate finder, and optional Google Sheets sync with safeguards against bulk imports or deletes.
+- **Backup and sync**: JSON backup and restore, CSV export, duplicate finder, and Google sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes, plus a one-time import from an old Google Sheet.
 
 ## Tech stack
 
@@ -99,7 +99,7 @@ keyPassword=...
 
 Select the `release` build variant, then choose **Build → Generate App Bundles or APKs → Generate Bundles**. The signed bundle is written to `app/build/outputs/bundle/release/`.
 
-## Google Sheets sync (optional)
+## Importing from a Google Sheet (optional)
 
 1. Open `AList_Sheet_Sync.gs` in the Apps Script editor of your tracking sheet.
 2. Change `SECRET` to a long random string.
@@ -110,7 +110,7 @@ The script adds **Rating**, **Concessions** and **Paid with** columns (P, Q, R) 
 
 ## Data and privacy
 
-All data is stored on the device. The sync link and secret are excluded from Android cloud backups. The app starts empty: add visits manually, restore a JSON backup, or sync from a Google Sheet. `app/src/main/assets/seed.json` is an empty placeholder. See [PRIVACY.md](PRIVACY.md) for details.
+Data is stored on the device (Room) and mirrored to Firestore under `users/{uid}/alist_*`. Add your own `app/google-services.json` (git-ignored) from a Firebase project with Google sign-in and Firestore enabled; the rules only need `users/{uid}/**` restricted to that user. See [PRIVACY.md](PRIVACY.md) for details.
 
 ## Contributing
 

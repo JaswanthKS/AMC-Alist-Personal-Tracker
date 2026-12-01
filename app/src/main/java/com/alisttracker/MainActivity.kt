@@ -71,21 +71,26 @@ class MainVM(app: Application) : AndroidViewModel(app) {
 
     val options = dao.options().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    init {
-        watchForSync()
-        ReleaseReminders.schedule(app)
-        viewModelScope.launch {
-            seedIfEmpty(app, dao)
-            seedOptionsIfEmpty(dao)
-            // One-time: add Japanese to the language list (kept off if you later delete it).
-            val prefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
-            if (!prefs.getBoolean("lang_japanese_added", false)) {
-                dao.addOption(Option(OptType.LANGUAGE, "Japanese", 4))
-                prefs.edit().putBoolean("lang_japanese_added", true).apply()
-            }
+    /** The signed-in person (null = signed out). The app shows the sign-in screen until this is set. */
+    val user = kotlinx.coroutines.flow.MutableStateFlow(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser)
+
+    /** Keeps this phone and the person's account in step (see data/Cloud.kt). */
+    val cloud = CloudSync(app, dao, viewModelScope,
+        onPrefsApplied = { membershipPrice.value = billPrefs.getFloat("membership_price", 0f).toDouble() },
+        onFirstSync = {
+            seedOptionsIfEmpty(dao)   // first ever start: fill the lists once the account's own lists have been checked
             runCatching { ReleaseReminders.check(app) }
             autoBill()
             fetchPosters()
+        })
+
+    init {
+        ReleaseReminders.schedule(app)
+        viewModelScope.launch {
+            Auth.user.collect { u ->
+                user.value = u
+                if (u != null) cloud.start(u.uid) else cloud.stop()
+            }
         }
     }
 
@@ -106,6 +111,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         if (price <= 0.0) return@launch
         membershipPrice.value = price
         billPrefs.edit().putFloat("membership_price", price.toFloat()).apply()
+        cloud.poke()
         val ahead = Billing.futureWithPrice(dao.allSubs(), price, java.time.LocalDate.now())
         if (ahead.isNotEmpty()) dao.upsertSubs(ahead)
         autoBill()
@@ -124,6 +130,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     fun choosePoster(title: String, path: String) = viewModelScope.launch {
         sheetPrefs.edit().putString("custom_posters", customPosters().put(title.trim().lowercase(), path).toString()).apply()
         dao.forcePoster(title, path)
+        cloud.poke()
     }
 
     /** Fills in missing posters from TMDB when a key is set in local.properties. */
@@ -150,7 +157,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
                 put("format", m.format); put("threeD", m.threeD); put("language", m.language); put("theater", m.theater)
                 put("screen", m.screen ?: org.json.JSONObject.NULL); put("showtime", m.showtime); put("alist", m.alist)
                 put("notes", m.notes); put("swag", m.swag); put("amc", m.amc); put("posterPath", m.posterPath); put("rating", m.rating)
-                put("concessions", m.concessions); put("concessionsPay", m.concessionsPay); put("concessionItems", m.concessionItems)
+                put("concessions", m.concessions); put("concessionsPay", m.concessionsPay); put("concessionItems", m.concessionItems); put("uid", m.uid)
             }) } })
         root.put("subs", org.json.JSONArray().also { arr -> subs.value.forEach { s ->
             arr.put(org.json.JSONObject().apply { put("year", s.year); put("month", s.month); put("amount", s.amount) }) } })
@@ -205,24 +212,14 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         all.size
     }
 
-    // ---------- Google Sheets live sync (through a small Apps Script the user adds to their sheet) ----------
+    // ---------- One-time import from the old Google Sheet (through the small Apps Script on the sheet). Live sync to the sheet was replaced by account sync. ----------
     private val sheetPrefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     val syncStatus = kotlinx.coroutines.flow.MutableStateFlow(sheetPrefs.getString("sync_status", "Not synced yet") ?: "")
     fun syncUrl() = sheetPrefs.getString("sync_url", "") ?: ""
     fun syncSecret() = sheetPrefs.getString("sync_secret", "") ?: ""
-    fun syncAuto() = sheetPrefs.getBoolean("sync_auto", false)
-    fun saveSync(url: String, secret: String, auto: Boolean) {
-        sheetPrefs.edit().putString("sync_url", url.trim()).putString("sync_secret", secret.trim()).putBoolean("sync_auto", auto).apply()
+    fun saveSync(url: String, secret: String) {
+        sheetPrefs.edit().putString("sync_url", url.trim()).putString("sync_secret", secret.trim()).putBoolean("sync_auto", false).apply()
     }
-
-    @OptIn(kotlinx.coroutines.FlowPreview::class)
-    private fun watchForSync() = viewModelScope.launch {
-        kotlinx.coroutines.flow.combine(movies, subs) { m, s -> m to s }
-            .debounce(4000)
-            .collect { (m, _) -> if (syncAuto() && syncUrl().isNotBlank() && m.isNotEmpty()) pushToSheet() }
-    }
-
-    fun syncNow() = viewModelScope.launch { pushToSheet() }
 
     // ---------- Two-way sync: pull changes made in the sheet, merge safely, then push ----------
     /** The sheet has no 3D column: a 3D visit is written as "IMAX 3D" in the Format column. */
@@ -294,16 +291,9 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     fun removeDuplicates(onDone: (Int) -> Unit) = viewModelScope.launch {
         val d = findDuplicates()
         d.forEach { dao.delete(it) }
-        if (syncUrl().isNotBlank()) pushToSheet()
         onDone(d.size)
     }
 
-    /** One-way: the sheet replaces everything on this phone. Never writes to the sheet. */
-    fun restoreFromSheet(onDone: (String) -> Unit) = viewModelScope.launch {
-        val msg = runCatching { pullFromSheet(replace = true) }.getOrElse { "Couldn't restore: ${it.message ?: "error"}" }
-        fetchPosters()
-        onDone(msg)
-    }
 
     /** True when the sheet already holds visits (used to stop a fresh install from overwriting it). */
     private fun sheetHasData(url: String): Boolean = runCatching {
@@ -312,16 +302,17 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         (root.optJSONArray("movies")?.length() ?: 0) + (root.optJSONArray("other")?.length() ?: 0) > 0
     }.getOrDefault(true)
 
-    /** Pull-to-refresh: bring in what changed in the sheet, then push the merged result back. */
-    fun refreshFromSheet(onDone: (String) -> Unit) = viewModelScope.launch {
-        val msg = runCatching { pullFromSheet() }.getOrElse { "Couldn't refresh: ${it.message ?: "error"}" }
+    /** Import from the Google Sheet: adds visits the app doesn't have yet. Never changes or removes anything, and never writes to the sheet. */
+    fun importFromSheet(onDone: (String) -> Unit) = viewModelScope.launch {
+        val msg = runCatching { pullFromSheet(addOnly = true) }.getOrElse { "Couldn't import: ${it.message ?: "error"}" }
         fetchPosters()
+        cloud.poke()
         onDone(msg)
     }
 
-    private suspend fun pullFromSheet(replace: Boolean = false): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    private suspend fun pullFromSheet(replace: Boolean = false, addOnly: Boolean = false): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val url = syncUrl()
-        if (url.isBlank()) return@withContext "Set up Google Sheets sync in Settings first"
+        if (url.isBlank()) return@withContext "Add your web app link and secret code first"
         val badLink = linkProblem(url)
         if (badLink != null) return@withContext badLink
         val body = postJson(url, org.json.JSONObject().put("token", syncSecret()).put("action", "pull").toString())
@@ -394,6 +385,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
             val n = toAdd.size
             return@withContext "The sheet has $n movies the app doesn't. Nothing was imported, to be safe. Check the sheet's dates, then try again"
         }
+        if (addOnly) { toUpdate.clear(); toDelete.clear() }
         val cap = maxOf(3, appAll.size / 10)
         if (toDelete.size > cap) { note = " (skipped ${toDelete.size} removals to be safe)"; toDelete.clear() }
         dao.upsertAll(toAdd + toUpdate)
@@ -410,7 +402,6 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         }
 
         absorbLists(root, sheetRows)   // new names from the sheet's Lists tab or its rows join the app's lists
-        pushToSheet(force = true)   // make the sheet match the merged result and remember it as the new baseline
         val parts = listOfNotNull(
             if (toAdd.isNotEmpty()) "${toAdd.size} added" else null,
             if (toUpdate.isNotEmpty()) "${toUpdate.size} updated" else null,
@@ -418,56 +409,6 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         (if (parts.isEmpty()) "Already up to date" else parts.joinToString(", ")) + note
     }
 
-
-    private suspend fun pushToSheet(force: Boolean = false) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val url = syncUrl()
-        if (url.isBlank()) { syncStatus.value = "Add your web app link first"; return@withContext }
-        val badLink = linkProblem(url)
-        if (badLink != null) { syncStatus.value = badLink; return@withContext }
-        // Never synced on this phone yet: don't overwrite a sheet that already has data.
-        if (!force && loadSnapshot().isEmpty() && sheetHasData(url)) {
-            val m = "Your sheet already has data. Tap \"Restore from Sheet\" to load it onto this phone. Nothing was sent."
-            syncStatus.value = m; sheetPrefs.edit().putString("sync_status", m).apply(); return@withContext
-        }
-        val all = dao.allMovies().sortedWith(compareBy({ it.date }, { it.showtime }))
-        val root = org.json.JSONObject()
-        root.put("token", syncSecret())
-        root.put("movies", org.json.JSONArray().also { arr -> all.filter { it.amc }.forEach { m ->
-            arr.put(org.json.JSONObject().apply {
-                put("date", m.date); put("title", m.title); put("ticket", m.ticket); put("fee", m.fee)
-                put("format", m.format); put("threeD", m.threeD); put("language", m.language); put("theater", m.theater)
-                put("screen", m.screen ?: ""); put("showtime", m.showtime); put("alist", m.alist)
-                put("notes", m.notes); put("swag", m.swag); put("rating", m.rating); put("concessions", m.concessions); put("concessionsPay", m.concessionsPay)
-            }) } })
-        root.put("other", org.json.JSONArray().also { arr -> all.filter { !it.amc }.forEach { m ->
-            arr.put(org.json.JSONObject().apply {
-                put("date", m.date); put("title", m.title); put("price", m.total); put("format", sheetFmt(m))
-                put("theater", m.theater); put("notes", m.notes)
-            }) } })
-        root.put("subs", org.json.JSONArray().also { arr -> subs.value.forEach { s ->
-            arr.put(org.json.JSONObject().apply { put("year", s.year); put("month", s.month); put("amount", s.amount) }) } })
-        // the lists themselves, so a new theater / format / language also lands on the sheet's Lists tab (dropdowns + Dashboard)
-        val optsNow = dao.allOptions()
-        root.put("lists", org.json.JSONObject().also { o -> Lists.kinds.forEach { k -> o.put(k.type, org.json.JSONArray(Lists.forSheet(k.type, optsNow, all))) } })
-        syncStatus.value = "Syncing..."
-        val result = runCatching {
-            val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-            c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 20000; c.readTimeout = 60000
-            c.setRequestProperty("Content-Type", "text/plain;charset=utf-8")
-            c.outputStream.use { it.write(root.toString().toByteArray()) }
-            val body = (if (c.responseCode in 200..299) c.inputStream else c.errorStream).bufferedReader().readText()
-            body
-        }
-        val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date())
-        val msg = result.fold(
-            { body -> if (body.contains("\"ok\":true")) "Synced ${all.size} movies at $time" + listsFullNote(body)
-                      else if (body.contains("bad token")) "Wrong secret code"
-                      else "Sheet said: " + body.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim().take(160) },
-            { "No connection: ${it.message ?: "error"}" })
-        syncStatus.value = msg
-        sheetPrefs.edit().putString("sync_status", msg).apply()
-        if (msg.startsWith("Synced")) { saveSnapshot(all); rememberLists() }
-    }
 
     /** Replaces everything in the app with the contents of a backup file. Returns the movie count, or -1 if the file is not a backup. */
     suspend fun restoreFrom(uri: android.net.Uri): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -484,7 +425,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
                 notes = j.optString("notes", ""), swag = j.optString("swag", ""), amc = j.optBoolean("amc", true),
                 posterPath = j.optString("posterPath", ""), rating = j.optInt("rating", 0),
                 concessions = j.optDouble("concessions", 0.0), concessionsPay = j.optString("concessionsPay", ""),
-                concessionItems = j.optString("concessionItems", ""))
+                concessionItems = j.optString("concessionItems", ""), uid = j.optString("uid", ""))
         } }
         val ss = root.getJSONArray("subs").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { SubPayment(it.getInt("year"), it.getInt("month"), it.getDouble("amount")) } }
         val os = root.getJSONArray("options").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Option(it.getString("type"), it.getString("value"), it.optInt("sortOrder")) } }

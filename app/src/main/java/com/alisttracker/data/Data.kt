@@ -3,7 +3,6 @@ package com.alisttracker.data
 import android.content.Context
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
-import org.json.JSONObject
 
 @Entity(tableName = "movies")
 data class Movie(
@@ -26,7 +25,8 @@ data class Movie(
     @ColumnInfo(defaultValue = "0") val rating: Int = 0,   // 0 = not rated, 1..5 stars
     @ColumnInfo(defaultValue = "0") val concessions: Double = 0.0,   // popcorn / drinks spend for this visit
     @ColumnInfo(defaultValue = "''") val concessionsPay: String = "",   // Cash / Credit Card / Rewards / Gift Card / Voucher / Other, or Mixed
-    @ColumnInfo(defaultValue = "''") val concessionItems: String = ""   // purchases, encoded (see ui/Concessions.kt); concessions = their total
+    @ColumnInfo(defaultValue = "''") val concessionItems: String = "",   // purchases, encoded (see ui/Concessions.kt); concessions = their total
+    @ColumnInfo(defaultValue = "''") val uid: String = ""   // stable id shared by every phone signed in to the account (cloud sync); filled in by Cloud.ensureUids
 ) {
     val total: Double get() = ticket + fee
 }
@@ -71,6 +71,30 @@ interface AppDao {
 
     @Query("SELECT COUNT(*) FROM movies")
     suspend fun movieCount(): Int
+
+    @Query("SELECT * FROM movies WHERE uid = :uid LIMIT 1")
+    suspend fun movieByUid(uid: String): Movie?
+
+    @Query("DELETE FROM movies WHERE uid = :uid")
+    suspend fun deleteMovieByUid(uid: String)
+
+    @Query("UPDATE movies SET uid = :uid WHERE id = :id")
+    suspend fun setUid(id: Long, uid: String)
+
+    @Query("SELECT * FROM subs WHERE year = :y AND month = :m")
+    suspend fun subAt(y: Int, m: Int): SubPayment?
+
+    @Query("DELETE FROM subs WHERE year = :y AND month = :m")
+    suspend fun deleteSubAt(y: Int, m: Int)
+
+    @Query("DELETE FROM options WHERE type = :t AND value = :v")
+    suspend fun deleteOptionAt(t: String, v: String)
+
+    @Query("DELETE FROM watchlist")
+    suspend fun deleteAllWatch()
+
+    @Query("DELETE FROM watchlist WHERE tmdbId = :id")
+    suspend fun deleteWatchAt(id: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(m: Movie): Long
@@ -160,7 +184,7 @@ interface AppDao {
     suspend fun deleteOption(o: Option)
 }
 
-@Database(entities = [Movie::class, SubPayment::class, Option::class, MovieInfo::class, WatchItem::class], version = 10, exportSchema = false)
+@Database(entities = [Movie::class, SubPayment::class, Option::class, MovieInfo::class, WatchItem::class], version = 11, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): AppDao
 
@@ -168,7 +192,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(ctx: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "alist.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 .build().also { inst = it }
         }
     }
@@ -189,6 +213,13 @@ val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
 val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `movie_info` (`title` TEXT NOT NULL, `json` TEXT NOT NULL, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`title`))")
+    }
+}
+
+/** Cloud sync: every visit gets a stable id (filled in by the app on first start, the same on every phone). */
+val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `movies` ADD COLUMN `uid` TEXT NOT NULL DEFAULT ''")
     }
 }
 
@@ -249,30 +280,4 @@ suspend fun seedOptionsIfEmpty(dao: AppDao) {
         mk(OptType.LANGUAGE, listOf("English", "Telugu", "Tamil", "Hindi", "Japanese"), movies.map { it.language }) +
         mk(OptType.SWAG, listOf("Poster", "Pin", "Collectible Ticket", "Popcorn Bucket", "Key Chain", "Other"), movies.map { it.swag })
     )
-}
-
-/** First-launch import of the data exported from the Excel tracker (assets/seed.json). */
-suspend fun seedIfEmpty(ctx: Context, dao: AppDao) {
-    if (dao.movieCount() > 0) return
-    val json = JSONObject(ctx.assets.open("seed.json").bufferedReader().use { it.readText() })
-    val ms = json.getJSONArray("movies")
-    val movies = (0 until ms.length()).map {
-        val o = ms.getJSONObject(it)
-        Movie(
-            date = o.getString("date"), title = o.getString("title"),
-            ticket = o.getDouble("ticket"), fee = o.getDouble("fee"),
-            format = o.getString("format"), language = o.getString("language"),
-            theater = o.getString("theater"),
-            screen = if (o.isNull("screen")) null else o.getInt("screen"),
-            showtime = o.getString("showtime"), alist = o.getString("alist"),
-            notes = o.getString("notes"), swag = o.getString("swag"),
-            amc = o.getBoolean("amc")
-        )
-    }
-    dao.upsertAll(movies)
-    val ss = json.getJSONArray("subs")
-    dao.upsertSubs((0 until ss.length()).map {
-        val o = ss.getJSONObject(it)
-        SubPayment(o.getInt("year"), o.getInt("month"), o.getDouble("amount"))
-    })
 }

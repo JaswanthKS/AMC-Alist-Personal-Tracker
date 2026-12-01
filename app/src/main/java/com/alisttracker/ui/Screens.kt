@@ -109,6 +109,13 @@ private fun List<Movie>.latestFirst() =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(vm: MainVM) {
+    val user by vm.user.collectAsState()
+    if (user == null) SignInScreen() else AppContent(vm)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppContent(vm: MainVM) {
     val scheme = darkColorScheme(
         primary = Red, onPrimary = Color.White, secondary = Gold,
         background = Bg, onBackground = Color.White,
@@ -130,6 +137,7 @@ fun AppRoot(vm: MainVM) {
         var adding by remember { mutableStateOf(false) }
         var showSettings by remember { mutableStateOf(false) }
         val appCtx = LocalContext.current
+        val scope = rememberCoroutineScope()
         val prefs = remember { appCtx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
         var gradIdx by remember { mutableIntStateOf(prefs.getInt("gradient", 0).coerceIn(0, GradientPresets.lastIndex)) }
         val grad = GradientPresets[gradIdx].colors
@@ -154,9 +162,11 @@ fun AppRoot(vm: MainVM) {
                 isRefreshing = refreshing,
                 onRefresh = {
                     refreshing = true
-                    vm.refreshFromSheet { msg ->
+                    vm.cloud.poke()
+                    scope.launch {
+                        kotlinx.coroutines.delay(1200)
                         refreshing = false
-                        android.widget.Toast.makeText(appCtx, msg, android.widget.Toast.LENGTH_LONG).show()
+                        android.widget.Toast.makeText(appCtx, vm.cloud.status.value, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 },
                 modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(grad)).nestedScroll(scrollWatcher).statusBarsPadding()
@@ -171,7 +181,6 @@ fun AppRoot(vm: MainVM) {
             FloatingChrome(nav, tab, tabs, onTab = {
                 if (it == 0 && tab == 0) {
                     logTap++
-                    if (vm.syncUrl().isNotBlank()) vm.refreshFromSheet { msg -> android.widget.Toast.makeText(appCtx, msg, android.widget.Toast.LENGTH_SHORT).show() }
                 }
                 if (it == 1 && tab == 1) statsTap++
                 tab = it
