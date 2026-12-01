@@ -212,14 +212,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         all.size
     }
 
-    // ---------- One-time import from the old Google Sheet (through the small Apps Script on the sheet). Live sync to the sheet was replaced by account sync. ----------
     private val sheetPrefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
-    val syncStatus = kotlinx.coroutines.flow.MutableStateFlow(sheetPrefs.getString("sync_status", "Not synced yet") ?: "")
-    fun syncUrl() = sheetPrefs.getString("sync_url", "") ?: ""
-    fun syncSecret() = sheetPrefs.getString("sync_secret", "") ?: ""
-    fun saveSync(url: String, secret: String) {
-        sheetPrefs.edit().putString("sync_url", url.trim()).putString("sync_secret", secret.trim()).putBoolean("sync_auto", false).apply()
-    }
 
     // ---------- Two-way sync: pull changes made in the sheet, merge safely, then push ----------
     /** The sheet has no 3D column: a 3D visit is written as "IMAX 3D" in the Format column. */
@@ -249,27 +242,8 @@ class MainVM(app: Application) : AndroidViewModel(app) {
             (if (m.concessions > 0) listOf("c${m2s(m.concessions)}${m.concessionsPay.trim()}") else emptyList())
          else listOf(m.date, m.title.trim(), m2s(m.total), sheetFmt(m).trim(), m.theater.trim(), m.notes.trim())).joinToString("\u0001")
 
-    private fun loadSnapshot(): Map<String, String> {
-        val j = runCatching { org.json.JSONObject(sheetPrefs.getString("sync_snapshot", "{}") ?: "{}") }.getOrNull() ?: return emptyMap()
-        return j.keys().asSequence().associateWith { j.getString(it) }
-    }
-    private fun saveSnapshot(all: List<Movie>) {
-        val j = org.json.JSONObject()
-        all.forEach { j.put(keyOf(it), canon(it)) }
-        sheetPrefs.edit().putString("sync_snapshot", j.toString()).apply()
-    }
 
-    /** The sync link must be https:// (Apps Script links always are). Returns a message if it isn't, otherwise null. */
-    private fun linkProblem(url: String): String? =
-        if (url.trim().startsWith("https://", ignoreCase = true)) null else "The web app link must start with https://"
 
-    private fun postJson(url: String, text: String): String {
-        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 20000; c.readTimeout = 60000
-        c.setRequestProperty("Content-Type", "text/plain;charset=utf-8")
-        c.outputStream.use { it.write(text.toByteArray()) }
-        return (if (c.responseCode in 200..299) c.inputStream else c.errorStream).bufferedReader().readText()
-    }
 
     /** Rows that look like copies made by a date-shifted import: same movie one day earlier than an older row. */
     suspend fun findDuplicates(): List<Movie> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -295,119 +269,8 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     }
 
 
-    /** True when the sheet already holds visits (used to stop a fresh install from overwriting it). */
-    private fun sheetHasData(url: String): Boolean = runCatching {
-        val body = postJson(url, org.json.JSONObject().put("token", syncSecret()).put("action", "pull").toString())
-        val root = org.json.JSONObject(body)
-        (root.optJSONArray("movies")?.length() ?: 0) + (root.optJSONArray("other")?.length() ?: 0) > 0
-    }.getOrDefault(true)
 
-    /** Import from the Google Sheet: adds visits the app doesn't have yet. Never changes or removes anything, and never writes to the sheet. */
-    fun importFromSheet(onDone: (String) -> Unit) = viewModelScope.launch {
-        val msg = runCatching { pullFromSheet(addOnly = true) }.getOrElse { "Couldn't import: ${it.message ?: "error"}" }
-        fetchPosters()
-        cloud.poke()
-        onDone(msg)
-    }
 
-    private suspend fun pullFromSheet(replace: Boolean = false, addOnly: Boolean = false): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val url = syncUrl()
-        if (url.isBlank()) return@withContext "Add your web app link and secret code first"
-        val badLink = linkProblem(url)
-        if (badLink != null) return@withContext badLink
-        val body = postJson(url, org.json.JSONObject().put("token", syncSecret()).put("action", "pull").toString())
-        if (body.contains("bad token")) return@withContext "Wrong secret code"
-        val root = runCatching { org.json.JSONObject(body) }.getOrNull()
-        if (root == null || !root.optBoolean("ok") || !root.has("movies"))
-            return@withContext "Update your sheet script to the new version first (it can't send data yet)"
-
-        fun rows(name: String, amc: Boolean): List<Movie> {
-            val a = root.optJSONArray(name) ?: return emptyList()
-            return (0 until a.length()).mapNotNull { i ->
-                val j = a.getJSONObject(i)
-                val date = j.optString("date"); val title = j.optString("title").trim()
-                if (title.isEmpty() || runCatching { java.time.LocalDate.parse(date) }.isFailure) return@mapNotNull null
-                if (amc) Movie(date = date, title = title, ticket = j.optDouble("ticket", 0.0), fee = j.optDouble("fee", 0.0),
-                    format = baseFmt(j.optString("format")), threeD = j.optBoolean("threeD", false) || is3dText(j.optString("format")), language = j.optString("language").ifBlank { "English" },
-                    theater = j.optString("theater"), screen = j.optString("screen").toDoubleOrNull()?.toInt(),
-                    showtime = normTime(j.optString("showtime")), alist = j.optString("alist").ifBlank { "No" },
-                    notes = j.optString("notes"), swag = j.optString("swag"), amc = true, rating = j.optInt("rating", 0).coerceIn(0, 5),
-                    concessions = j.optDouble("concessions", 0.0).coerceAtLeast(0.0), concessionsPay = j.optString("concessionsPay"))
-                else Movie(date = date, title = title, ticket = j.optDouble("price", 0.0), fee = 0.0,
-                    format = baseFmt(j.optString("format")), threeD = is3dText(j.optString("format")), theater = j.optString("theater"),
-                    notes = j.optString("notes"), alist = "No", amc = false)
-            }
-        }
-        val sheetHasRating = root.optBoolean("hasRating", false)   // false = the sheet script is the older version without a Rating column
-        val sheetRows = rows("movies", true) + rows("other", false)
-        if (replace) {
-            if (sheetRows.isEmpty()) return@withContext "The sheet returned no movies, so nothing was changed"
-            val keepExtra = dao.allMovies().filter { it.rating > 0 || it.concessions > 0 }.associateBy { keyOf(it) }
-            dao.deleteAllMovies(); dao.upsertAll(sheetRows.map { r ->
-                val k = keepExtra[keyOf(r)]
-                if (k == null) r else if (r.amc && sheetHasRating) r.copy(concessionItems = if (kotlin.math.abs(r.concessions - k.concessions) < 0.005) k.concessionItems else "") else r.copy(rating = k.rating, concessions = k.concessions, concessionsPay = k.concessionsPay, concessionItems = k.concessionItems)   // old sheet script: keep what is on the phone
-            })
-            val ss = root.optJSONArray("subs")
-            if (ss != null) {
-                dao.deleteAllSubs()
-                dao.upsertSubs((0 until ss.length()).map { ss.getJSONObject(it) }
-                    .filter { it.optDouble("amount", 0.0) > 0 }
-                    .map { SubPayment(it.getInt("year"), it.getInt("month"), it.getDouble("amount")) })
-            }
-            saveSnapshot(dao.allMovies())
-            absorbLists(root, sheetRows)
-            sheetPrefs.edit().putString("sync_status", "Restored ${sheetRows.size} movies from the sheet").apply()
-            syncStatus.value = "Restored ${sheetRows.size} movies from the sheet"
-            return@withContext "Restored ${sheetRows.size} movies from the sheet"
-        }
-        val appAll = dao.allMovies()
-        if (sheetRows.isEmpty() && appAll.size >= 5) return@withContext "The sheet returned no movies, so nothing was changed"
-
-        val appMap = appAll.associateBy { keyOf(it) }
-        val sheetMap = sheetRows.associateBy { keyOf(it) }
-        val snap = loadSnapshot()
-        val toAdd = mutableListOf<Movie>(); val toUpdate = mutableListOf<Movie>(); val toDelete = mutableListOf<Movie>()
-        for ((k, sm0) in sheetMap) {
-            val am = appMap[k]
-            val sm = if (!sheetHasRating && am != null) sm0.copy(rating = am.rating, concessions = am.concessions, concessionsPay = am.concessionsPay, concessionItems = am.concessionItems) else sm0
-            if (am != null) {
-                if (canon(am) != canon(sm) && snap[k] == canon(am))   // app untouched since last sync -> sheet wins
-                    toUpdate += if (am.amc) sm.copy(id = am.id, posterPath = am.posterPath,
-                                    concessionItems = if (kotlin.math.abs(sm.concessions - am.concessions) < 0.005) am.concessionItems else "")
-                                else am.copy(ticket = sm.ticket, fee = 0.0, format = sm.format, threeD = sm.threeD, theater = sm.theater, notes = sm.notes)
-            } else if (snap[k] == null && !looksLikeCopy(sm, appAll)) toAdd += sm   // brand new in the sheet
-        }
-        for ((k, am) in appMap) if (k !in sheetMap && snap[k] != null && snap[k] == canon(am)) toDelete += am
-
-        var note = ""
-        val addCap = maxOf(5, appAll.size / 10)
-        if (toAdd.size > addCap) {
-            val n = toAdd.size
-            return@withContext "The sheet has $n movies the app doesn't. Nothing was imported, to be safe. Check the sheet's dates, then try again"
-        }
-        if (addOnly) { toUpdate.clear(); toDelete.clear() }
-        val cap = maxOf(3, appAll.size / 10)
-        if (toDelete.size > cap) { note = " (skipped ${toDelete.size} removals to be safe)"; toDelete.clear() }
-        dao.upsertAll(toAdd + toUpdate)
-        toDelete.forEach { dao.delete(it) }
-
-        // membership payments: only fill in months the app doesn't have yet
-        val sheetSubs = root.optJSONArray("subs")
-        if (sheetSubs != null) {
-            val have = subs.value.map { it.year * 100 + it.month }.toSet()
-            val add = (0 until sheetSubs.length()).map { sheetSubs.getJSONObject(it) }
-                .filter { it.getInt("year") * 100 + it.getInt("month") !in have && it.optDouble("amount", 0.0) > 0 }
-                .map { SubPayment(it.getInt("year"), it.getInt("month"), it.getDouble("amount")) }
-            if (add.isNotEmpty()) dao.upsertSubs(add)
-        }
-
-        absorbLists(root, sheetRows)   // new names from the sheet's Lists tab or its rows join the app's lists
-        val parts = listOfNotNull(
-            if (toAdd.isNotEmpty()) "${toAdd.size} added" else null,
-            if (toUpdate.isNotEmpty()) "${toUpdate.size} updated" else null,
-            if (toDelete.isNotEmpty()) "${toDelete.size} removed" else null)
-        (if (parts.isEmpty()) "Already up to date" else parts.joinToString(", ")) + note
-    }
 
 
     /** Replaces everything in the app with the contents of a backup file. Returns the movie count, or -1 if the file is not a backup. */
@@ -488,25 +351,6 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         dao.allOptions().forEach { s += Lists.seenKey(it.type, it.value) }
         s += extra
         sheetPrefs.edit().putStringSet("lists_seen", s).apply()
-    }
-    /** Picks up list values that are new in the sheet (its Lists tab, or typed straight into its rows). */
-    private suspend fun absorbLists(root: org.json.JSONObject, sheetRows: List<Movie>) {
-        val seen = seenLists()
-        val fromSheet = mutableListOf<String>()
-        val tab = root.optJSONObject("lists")
-        Lists.kinds.forEach { k ->
-            val onTab = tab?.optJSONArray(k.type)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
-            val incoming = onTab + sheetRows.map { k.get(it) }
-            incoming.forEach { if (it.isNotBlank()) fromSheet += Lists.seenKey(k.type, Lists.clean(it)) }
-            Lists.newFromSheet(k.type, incoming, dao.allOptions(), seen).forEach { dao.addOption(Option(k.type, it, 999)) }
-        }
-        rememberLists(fromSheet)
-    }
-    /** Note added to the sync status when the sheet's Lists tab has no free row left for a new name. */
-    private fun listsFullNote(body: String): String {
-        val a = runCatching { org.json.JSONObject(body).optJSONArray("listsFull") }.getOrNull() ?: return ""
-        if (a.length() == 0) return ""
-        return ". The sheet's " + (0 until a.length()).joinToString(", ") { a.optString(it) } + " list is full (rows 2-30), so new names were not added to its Lists tab"
     }
     fun deleteOption(o: Option) = viewModelScope.launch { dao.deleteOption(o) }
     fun delete(m: Movie) = viewModelScope.launch { dao.delete(m); MonthWidget.refresh(getApplication()) }

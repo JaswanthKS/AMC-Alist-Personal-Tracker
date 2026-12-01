@@ -24,7 +24,6 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
 - [Release build](#release-build)
-- [Google Sheets sync (optional)](#google-sheets-sync-optional)
 - [Data and privacy](#data-and-privacy)
 - [Contributing](#contributing)
 - [License](#license)
@@ -37,7 +36,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Add-your-own options**: theaters, formats, languages and swag lists grow as you use them.
 - **Filters**: rating, year, format, language, ticket type (A-List / Gift Card / Voucher / No A-List) and 3D.
 - **Other theaters**: visits outside A-List are tracked separately and never counted in A-List savings.
-- **Ratings**: 1–5 stars, saved to your sheet so a restore brings them back.
+- **Ratings**: 1–5 stars, saved to your account and in backups.
 - **Concessions**: itemised food and drink spend per visit, and how you paid.
 
 ### Stats
@@ -53,7 +52,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Movie detail**: poster, cast, rating and overview from TMDB, with a gradient taken from the poster.
 - **Watchlist**: search TMDB, add movies, get release reminders, and convert a title into a logged visit.
 - **Home screen widget**: this month's visits and savings at a glance.
-- **Backup and sync**: JSON backup and restore, CSV export, duplicate finder, and Google sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes, plus a one-time import from an old Google Sheet.
+- **Backup and sync**: JSON backup and restore, CSV export, duplicate finder, and Google sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes.
 
 ## Tech stack
 
@@ -98,15 +97,6 @@ keyPassword=...
 ```
 
 Select the `release` build variant, then choose **Build → Generate App Bundles or APKs → Generate Bundles**. The signed bundle is written to `app/build/outputs/bundle/release/`.
-
-## Importing from a Google Sheet (optional)
-
-1. Open `AList_Sheet_Sync.gs` in the Apps Script editor of your tracking sheet.
-2. Change `SECRET` to a long random string.
-3. Deploy as a web app (Execute as: Me, Who has access: Anyone), then paste the URL and the same secret into the app's Settings.
-4. After updating the script later, use **Deploy → Manage deployments → pencil → New version → Deploy**. The URL stays the same.
-
-The script adds **Rating**, **Concessions** and **Paid with** columns (P, Q, R) only if those columns are empty or already have those headers. If they hold other data, the script leaves them alone and the app keeps those fields on the phone only. Try it on a copy of your sheet first.
 
 ## Data and privacy
 

@@ -21,8 +21,6 @@ The app stores the movie visits you enter (title, date, theater, format, price, 
 
 **Google sign-in and Firebase (Google).** The app uses Google Sign-In and Firebase Authentication to identify you (your name, email address and a unique account ID), and Cloud Firestore to store your visits, watchlist, membership payments and app settings under that account ID. Security rules allow only you to read or write that data. It is processed by Google as the service provider; Google's privacy policy applies. The developer can technically access the database as the project administrator but does not look at or use your data.
 
-**Import from Google Sheets (optional).** If you enter a link and secret code from an Apps Script web app that you created, the app reads visits from your own sheet once and adds the ones it does not have. It never writes to the sheet.
-
 **Deleting your data.** In Settings, "Delete my cloud data" permanently deletes everything stored in your account for this app and clears the phone. You can also email the contact below to ask for deletion.
 
 ## Backups and exports

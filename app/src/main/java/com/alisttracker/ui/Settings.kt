@@ -103,7 +103,7 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                     }
                 }
                 Section("Fix duplicates", Red) {
-                    Text("Finds movies that were added twice with dates one day apart (from the sheet import mix-up) and removes the extra copies.", fontSize = 13.sp, color = Muted)
+                    Text("Finds movies that were added twice with dates one day apart and removes the extra copies.", fontSize = 13.sp, color = Muted)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { scope.launch { dupList = vm.findDuplicates() } }) { Text("Find duplicate movies") }
                 }
@@ -161,26 +161,8 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
                     )
                 }
-                Section("Import from Google Sheet", Teal) {
-                    var url by remember { mutableStateOf(vm.syncUrl()) }
-                    var secret by remember { mutableStateOf(vm.syncSecret()) }
-                    var result by remember { mutableStateOf("") }
-                    var busy by remember { mutableStateOf(false) }
-                    Text("A one-time way to bring in visits from your old Google Sheet. It only adds visits the app doesn't have yet; it never changes or removes anything, and never writes to the sheet. Paste the web app link and secret code from the sheet's script.", fontSize = 13.sp, color = Muted)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(url, { url = it; vm.saveSync(it, secret) }, label = { Text("Web app link") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(secret, { secret = it; vm.saveSync(url, it) }, label = { Text("Secret code") }, singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    Button(enabled = !busy && url.isNotBlank(), onClick = {
-                        vm.saveSync(url, secret); busy = true; result = "Importing…"
-                        vm.importFromSheet { msg -> result = msg; busy = false }
-                    }, colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.Black)) { Text("Import from Sheet") }
-                    if (result.isNotBlank()) Text(result, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
-                }
                 Section("Export to spreadsheet", Gold) {
-                    Text("Same columns as your spreadsheet tabs. Open the file in Excel or Google Sheets (File → Import). It's a copy; it does not change your sheet.", fontSize = 13.sp, color = Muted)
+                    Text("A CSV copy of your movies and payments. Open the file in Excel or Google Sheets (File → Import). It's only a copy.", fontSize = 13.sp, color = Muted)
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = { csvLauncher.launch("alist-movies-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".csv") },
                         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) { Text("Movie Log tab (.csv)") }
