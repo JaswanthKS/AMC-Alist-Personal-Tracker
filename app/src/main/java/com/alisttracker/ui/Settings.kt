@@ -21,6 +21,9 @@ import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,128 +51,212 @@ val GradientPresets = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -> Unit, onRefetch: () -> Unit, onBack: () -> Unit) {
+    var page by rememberSaveable { mutableStateOf("main") }
     BackHandler(onBack = onBack)
+    BackHandler(enabled = page != "main") { page = "main" }
     var confirm by remember { mutableStateOf(false) }
     var dupList by remember { mutableStateOf<List<com.alisttracker.data.Movie>?>(null) }
     var pendingRestore by remember { mutableStateOf<android.net.Uri?>(null) }
+    var confirmOut by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val user by vm.user.collectAsState()
+    val status by vm.cloud.status.collectAsState()
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             val n = runCatching { vm.backupTo(uri) }.getOrNull()
             Toast.makeText(ctx, if (n != null) "Backed up $n movies" else "Backup failed", Toast.LENGTH_LONG).show()
         }
     }
-    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+    val xlsxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
         if (uri != null) scope.launch {
-            val n = runCatching { vm.exportMoviesCsv(uri) }.getOrNull()
+            val n = runCatching { vm.exportXlsx(uri) }.getOrNull()
             Toast.makeText(ctx, if (n != null) "Exported $n movies" else "Export failed", Toast.LENGTH_LONG).show()
         }
     }
-    val otherCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) scope.launch {
-            val n = runCatching { vm.exportOtherCsv(uri) }.getOrNull()
-            Toast.makeText(ctx, if (n != null) "Exported $n other-theater visits" else "Export failed", Toast.LENGTH_LONG).show()
-        }
-    }
-    val subsCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) scope.launch {
-            val n = runCatching { vm.exportSubsCsv(uri) }.getOrNull()
-            Toast.makeText(ctx, if (n != null) "Exported $n payments" else "Export failed", Toast.LENGTH_LONG).show()
-        }
-    }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) pendingRestore = uri }
+    val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    val version = com.alisttracker.BuildConfig.VERSION_NAME
+
     Box(Modifier.fillMaxSize().background(Bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
-                Text("Settings", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                IconButton(onClick = { if (page == "main") onBack() else page = "main" }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                Text(when (page) {
+                    "account" -> "Account"; "colors" -> "App colors"; "data" -> "Data and backup"
+                    "movies" -> "Movie data"; "help" -> "Help and about"; else -> "Settings" },
+                    fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
             }
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Section("App colors", Blue) {
-                    Text("Pick the background gradient used on every tab.", fontSize = 13.sp, color = Muted)
-                    Spacer(Modifier.height(8.dp))
-                    GradientPresets.forEachIndexed { i, p ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
-                                .border(BorderStroke(if (i == selected) 2.dp else 0.dp, Color.White), RoundedCornerShape(14.dp))
-                                .background(Brush.horizontalGradient(p.colors))
-                                .clickable { onSelect(i) }.padding(horizontal = 16.dp, vertical = 18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(p.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                            if (i == selected) Icon(Icons.Default.Check, null, tint = Color.White)
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (page) {
+                    "account" -> {
+                        SetCard {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                ProfileAvatar(user?.photoUrl?.toString(), (user?.displayName?.firstOrNull() ?: user?.email?.firstOrNull() ?: '?'), 56.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(user?.displayName ?: "Signed in with Google", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                    Text(user?.email ?: "", fontSize = 14.sp, color = Muted, maxLines = 1)
+                                }
+                            }
+                        }
+                        SetCard {
+                            SetTitle("Sync")
+                            Text("Your movies are saved in your Google account and appear on every phone you sign in to. Changes sync by themselves, even after being offline.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(6.dp))
+                            Text(status, fontSize = 12.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = { vm.cloud.poke() }, colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.Black)) { Text("Sync now") }
+                        }
+                        SetCard {
+                            SetTitle("Account")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedButton(onClick = { confirmOut = true }, enabled = !working) { Text("Sign out") }
+                                TextButton(onClick = { confirmDelete = true }, enabled = !working) { Text(if (working) "Working…" else "Delete cloud data", color = Red) }
+                            }
                         }
                     }
-                }
-                Section("Fix duplicates", Red) {
-                    Text("Finds movies that were added twice with dates one day apart (from the sheet import mix-up) and removes the extra copies.", fontSize = 13.sp, color = Muted)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { scope.launch { dupList = vm.findDuplicates() } }) { Text("Find duplicate movies") }
-                }
-                Section("Backup & restore", Green) {
-                    Text("Save all your movies, payments and lists to one file. In the file picker choose Google Drive (or Downloads) as the place. Restore reads that file back.", fontSize = 13.sp, color = Muted)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { backupLauncher.launch("alist-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".json") },
-                        colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black)) { Text("Back up now") }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Restore from a backup") }
-                }
-                Section("Google Sheets live sync", Teal) {
-                    var url by remember { mutableStateOf(vm.syncUrl()) }
-                    var secret by remember { mutableStateOf(vm.syncSecret()) }
-                    var auto by remember { mutableStateOf(vm.syncAuto()) }
-                    val status by vm.syncStatus.collectAsState()
-                    Text("Keeps your Google Sheet up to date. One-time setup: add the small script I gave you to your sheet, deploy it as a web app, then paste the link and your secret code here.", fontSize = 13.sp, color = Muted)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(url, { url = it; vm.saveSync(it, secret, auto) }, label = { Text("Web app link") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(secret, { secret = it; vm.saveSync(url, it, auto) }, label = { Text("Secret code") }, singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Sync automatically after every change", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Switch(auto, { auto = it; vm.saveSync(url, secret, it) })
+                    "colors" -> SetCard {
+                        Text("Pick the background gradient used on every tab.", fontSize = 13.sp, color = Muted)
+                        Spacer(Modifier.height(8.dp))
+                        GradientPresets.forEachIndexed { i, p ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
+                                    .border(BorderStroke(if (i == selected) 2.dp else 0.dp, Color.White), RoundedCornerShape(14.dp))
+                                    .background(Brush.horizontalGradient(p.colors))
+                                    .clickable { onSelect(i) }.padding(horizontal = 16.dp, vertical = 18.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(p.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                                if (i == selected) Icon(Icons.Default.Check, null, tint = Color.White)
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    var confirmRestore by remember { mutableStateOf(false) }
-                    Button(onClick = { vm.saveSync(url, secret, auto); vm.syncNow() }, colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.Black)) { Text("Sync now") }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { vm.saveSync(url, secret, auto); confirmRestore = true }) { Text("Restore from Sheet") }
-                    Text("Restore replaces everything on this phone with the sheet's data. It never changes the sheet.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
-                    if (confirmRestore) AlertDialog(
-                        onDismissRequest = { confirmRestore = false },
-                        title = { Text("Restore from Sheet?") },
-                        text = { Text("All visits on this phone will be replaced with what is in your Google Sheet. The sheet itself is not changed.") },
-                        confirmButton = { TextButton(onClick = { confirmRestore = false; vm.restoreFromSheet { } }) { Text("Restore") } },
-                        dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Cancel") } }
-                    )
-                    Text(status, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
-                }
-                Section("Export to spreadsheet", Gold) {
-                    Text("Same columns as your spreadsheet tabs. Open the file in Excel or Google Sheets (File → Import). It's a copy; it does not change your sheet.", fontSize = 13.sp, color = Muted)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { csvLauncher.launch("alist-movies-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".csv") },
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) { Text("Movie Log tab (.csv)") }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { otherCsvLauncher.launch("alist-other-theatres-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".csv") }) { Text("Other Theatres tab (.csv)") }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = { subsCsvLauncher.launch("alist-payments-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".csv") }) { Text("Subscription costs grid (.csv)") }
-                }
-                Section("Movie data", Teal) {
-                    Text("Posters, cast and synopsis come from TMDB. If something looks wrong everywhere, download it all again.", fontSize = 13.sp, color = Muted)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { confirm = true }, colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.Black)) {
-                        Text("Re-download all posters & details")
+                    "data" -> {
+                        SetCard {
+                            SetTitle("Backup and restore")
+                            Text("Save all your movies, payments and lists to one file, an extra copy on top of your account. In the file picker choose Google Drive or Downloads. Restore reads that file back.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = { backupLauncher.launch("alist-backup-$dateStamp.json") },
+                                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black)) { Text("Back up now") }
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Restore from a backup") }
+                        }
+                        SetCard {
+                            SetTitle("Export to spreadsheet")
+                            Text("One Excel file laid out like your tracker sheet: a summary, your movie log, other theatres and membership payments. Opens in Excel and Google Sheets. It's only a copy.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = { xlsxLauncher.launch("A-List-Tracker-$dateStamp.xlsx") },
+                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) { Text("Export to Excel (.xlsx)") }
+                        }
                     }
-                }
-                Section("About", Gold) {
-                    Text("A-List Tracker · $movieCount movies logged", color = Color.White)
-                    Text("Data is stored only on this phone.", fontSize = 12.sp, color = Muted)
+                    "movies" -> {
+                        SetCard {
+                            SetTitle("Posters and details")
+                            Text("Posters, cast and synopsis come from TMDB. If something looks wrong everywhere, download it all again.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = { confirm = true }, colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.Black)) {
+                                Text("Re-download all posters and details")
+                            }
+                        }
+                        SetCard {
+                            SetTitle("Fix duplicates")
+                            Text("Finds movies that were added twice with dates one day apart and removes the extra copies.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = { scope.launch { dupList = vm.findDuplicates() } }) { Text("Find duplicate movies") }
+                        }
+                    }
+                    "help" -> {
+                        SetCard {
+                            SetTitle("Feedback")
+                            Text("Something wrong, or an idea? Opens your email app with the app version filled in. Nothing is sent until you press Send.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = { sendFeedback(ctx, version) }) { Text("Email feedback") }
+                            Text("App version $version", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+                        }
+                        SetCard {
+                            SetTitle("Privacy")
+                            Text("What is stored, and how to delete it.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = {
+                                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(PRIVACY_URL)))
+                            }) { Text("Open privacy policy") }
+                        }
+                        SetCard {
+                            Text("A-List Tracker · $movieCount movies logged", color = Color.White)
+                            Text("Unofficial personal project, not affiliated with AMC Theatres. Movie data from TMDB.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                    else -> {
+                        SetCard(Modifier.clickable { page = "account" }) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                val shown = user?.displayName?.substringBefore(' ').orEmpty()
+                                ProfileAvatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 46.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(shown.ifBlank { "Your account" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                    Text(user?.email ?: "Signed in with Google", fontSize = 13.sp, color = Muted, maxLines = 1)
+                                }
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
+                            }
+                        }
+                        val rows = listOf(
+                            Triple("App colors", GradientPresets.getOrNull(selected)?.name ?: "", "colors"),
+                            Triple("Account and sync", if (status.startsWith("Synced")) "Up to date" else "", "account"),
+                            Triple("Data and backup", "Backup, Excel", "data"),
+                            Triple("Movie data", "Posters, duplicates", "movies"),
+                            Triple("Help and about", "v$version", "help"),
+                        )
+                        SetCard(padding = 0.dp) {
+                            rows.forEachIndexed { i, (title, value, key) ->
+                                Row(Modifier.fillMaxWidth().clickable { page = key }.padding(horizontal = 16.dp).height(56.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                                    Text(value, fontSize = 13.sp, color = Muted, maxLines = 1)
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
+                                }
+                                if (i < rows.size - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Color.White.copy(alpha = 0.08f))
+                            }
+                        }
+                        SetCard(Modifier.clickable { confirmOut = true }, padding = 0.dp) {
+                            Text("Sign out", Modifier.padding(horizontal = 16.dp, vertical = 17.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Red)
+                        }
+                    }
                 }
                 Spacer(Modifier.height(24.dp))
             }
         }
     }
+    if (confirmOut) AlertDialog(
+        onDismissRequest = { confirmOut = false },
+        title = { Text("Sign out?") },
+        text = { Text("Your movies stay safe in your account. This phone is cleared and fills up again when you sign back in.") },
+        confirmButton = { TextButton(onClick = {
+            confirmOut = false; working = true
+            scope.launch {
+                val ok = vm.cloud.signOutAndClear()
+                if (ok) com.alisttracker.data.Auth.signOut(ctx)
+                else Toast.makeText(ctx, "Couldn't finish saving to your account (no connection?). You are still signed in, nothing was removed.", Toast.LENGTH_LONG).show()
+                working = false
+            }
+        }) { Text("Sign out") } },
+        dismissButton = { TextButton(onClick = { confirmOut = false }) { Text("Cancel") } }
+    )
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Delete your cloud data?") },
+        text = { Text("This permanently deletes every movie, payment and list saved in your account for this app, and clears this phone. It cannot be undone. Make a backup file first if you want to keep a copy.") },
+        confirmButton = { TextButton(onClick = {
+            confirmDelete = false; working = true
+            scope.launch {
+                vm.cloud.deleteCloudData()
+                    .onSuccess { com.alisttracker.data.Auth.signOut(ctx) }
+                    .onFailure { Toast.makeText(ctx, "Couldn't delete: ${it.message ?: "error"}", Toast.LENGTH_LONG).show() }
+                working = false
+            }
+        }) { Text("Delete", color = Red) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+    )
     dupList?.let { d ->
         AlertDialog(
             onDismissRequest = { dupList = null },
@@ -211,4 +298,36 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
         confirmButton = { TextButton(onClick = { onRefetch(); confirm = false }) { Text("Re-download") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
     )
+}
+
+/** A rounded card, like the cards in Budget Tracker's settings. */
+@Composable
+private fun SetCard(modifier: Modifier = Modifier, padding: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Surface1) {
+        Column(Modifier.padding(padding), content = content)
+    }
+}
+
+@Composable
+private fun SetTitle(text: String) {
+    Text(text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(bottom = 4.dp))
+}
+
+/** Opens the email app with the version and phone details filled in. Nothing is sent until the person presses Send. */
+private fun sendFeedback(context: android.content.Context, version: String) {
+    val body = "What happened (or what you'd like):\n\n\n---\nApp $version\nPhone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\nAndroid ${android.os.Build.VERSION.RELEASE}"
+    val uri = android.net.Uri.parse("mailto:contact@spacecuriosity.com?subject=${android.net.Uri.encode("A-List Tracker feedback")}&body=${android.net.Uri.encode(body)}")
+    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, uri)) }.onFailure {
+        Toast.makeText(context, "No email app found. Write to contact@spacecuriosity.com", Toast.LENGTH_LONG).show()
+    }
+}
+
+/** The Google account photo in a circle, or the first letter of the name while it loads (or if there is none). */
+@Composable
+internal fun ProfileAvatar(photoUrl: String?, letter: Char, size: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(Red), contentAlignment = Alignment.Center) {
+        Text(letter.uppercaseChar().toString(), color = Color.White, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold)
+        if (!photoUrl.isNullOrBlank() && photoUrl.startsWith("https://"))
+            coil.compose.AsyncImage(model = photoUrl, contentDescription = "Profile photo", modifier = Modifier.size(size), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    }
 }

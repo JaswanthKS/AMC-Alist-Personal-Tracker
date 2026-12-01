@@ -109,6 +109,13 @@ private fun List<Movie>.latestFirst() =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(vm: MainVM) {
+    val user by vm.user.collectAsState()
+    if (user == null) SignInScreen() else AppContent(vm)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppContent(vm: MainVM) {
     val scheme = darkColorScheme(
         primary = Red, onPrimary = Color.White, secondary = Gold,
         background = Bg, onBackground = Color.White,
@@ -130,6 +137,7 @@ fun AppRoot(vm: MainVM) {
         var adding by remember { mutableStateOf(false) }
         var showSettings by remember { mutableStateOf(false) }
         val appCtx = LocalContext.current
+        val scope = rememberCoroutineScope()
         val prefs = remember { appCtx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
         var gradIdx by remember { mutableIntStateOf(prefs.getInt("gradient", 0).coerceIn(0, GradientPresets.lastIndex)) }
         val grad = GradientPresets[gradIdx].colors
@@ -154,15 +162,17 @@ fun AppRoot(vm: MainVM) {
                 isRefreshing = refreshing,
                 onRefresh = {
                     refreshing = true
-                    vm.refreshFromSheet { msg ->
+                    vm.cloud.poke()
+                    scope.launch {
+                        kotlinx.coroutines.delay(1200)
                         refreshing = false
-                        android.widget.Toast.makeText(appCtx, msg, android.widget.Toast.LENGTH_LONG).show()
+                        android.widget.Toast.makeText(appCtx, vm.cloud.status.value, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 },
                 modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(grad)).nestedScroll(scrollWatcher).statusBarsPadding()
             ) {
                 when (tab) {
-                    0 -> LogScreen("Movie Log", "", movies, watchlist, vm, onLogWatch = { logging = it }, scrollToTop = logTap) { detailId = it.id }
+                    0 -> LogScreen("Movie Log", "", movies, watchlist, vm, onLogWatch = { logging = it }, scrollToTop = logTap, onSettings = { showSettings = true }) { detailId = it.id }
                     1 -> DashboardScreen(movies, subs, options, vm, scrollToTop = statsTap)
                     2 -> RewindScreen(movies, subs, vm, grad.take(2)) { detailId = it.id }
                     else -> ListsScreen(movies, subs, options, vm) { showSettings = true }
@@ -171,7 +181,6 @@ fun AppRoot(vm: MainVM) {
             FloatingChrome(nav, tab, tabs, onTab = {
                 if (it == 0 && tab == 0) {
                     logTap++
-                    if (vm.syncUrl().isNotBlank()) vm.refreshFromSheet { msg -> android.widget.Toast.makeText(appCtx, msg, android.widget.Toast.LENGTH_SHORT).show() }
                 }
                 if (it == 1 && tab == 1) statsTap++
                 tab = it
@@ -214,7 +223,7 @@ fun AppRoot(vm: MainVM) {
 }
 
 @Composable
-fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<com.alisttracker.data.WatchItem>, vm: MainVM, onLogWatch: (com.alisttracker.data.WatchItem) -> Unit, scrollToTop: Int = 0, onClick: (Movie) -> Unit) {
+fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<com.alisttracker.data.WatchItem>, vm: MainVM, onLogWatch: (com.alisttracker.data.WatchItem) -> Unit, scrollToTop: Int = 0, onSettings: () -> Unit = {}, onClick: (Movie) -> Unit) {
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(scrollToTop) { if (scrollToTop > 0) listState.animateScrollToItem(0) }
     var query by remember { mutableStateOf("") }
@@ -247,7 +256,13 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
     val grouped = list.groupBy { monthKey(it.date) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-            Text(title, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+                val account by vm.user.collectAsState()
+                Box(Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onSettings)) {
+                    ProfileAvatar(account?.photoUrl?.toString(), account?.displayName?.firstOrNull() ?: account?.email?.firstOrNull() ?: '?', 38.dp)
+                }
+            }
             Text(when (scope) { 0 -> "$amcCount AMC visits"; 1 -> "${movies.size - amcCount} at other theaters"; else -> "${watch.size} to watch" }, fontSize = 13.sp, color = Muted)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -608,7 +623,6 @@ fun ListsScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<Optio
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Lists", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
-            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Settings", tint = Color.White) }
         }
         Text("Add a new theater, format, language or swag item here. It shows up in the movie form and on Stats.", fontSize = 13.sp, color = Muted)
         // One section per list in data/Lists.kt, so a list added there shows up here by itself.
