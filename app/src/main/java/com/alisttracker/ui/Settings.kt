@@ -324,7 +324,7 @@ private fun sendFeedback(context: android.content.Context, version: String) {
 
 /** The Google account photo in a circle, or the first letter of the name while it loads (or if there is none). */
 @Composable
-private fun ProfileAvatar(photoUrl: String?, letter: Char, size: androidx.compose.ui.unit.Dp) {
+internal fun ProfileAvatar(photoUrl: String?, letter: Char, size: androidx.compose.ui.unit.Dp) {
     Box(Modifier.size(size).clip(CircleShape).background(Red), contentAlignment = Alignment.Center) {
         Text(letter.uppercaseChar().toString(), color = Color.White, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold)
         if (!photoUrl.isNullOrBlank() && photoUrl.startsWith("https://"))
