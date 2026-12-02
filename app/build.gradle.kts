@@ -18,6 +18,13 @@ val keyProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// A release without the TMDB key has no posters and no new-movie suggestions, so refuse to build one.
+if (gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) } &&
+    localProps.getProperty("TMDB_TOKEN", "").isBlank()
+) {
+    throw GradleException("TMDB_TOKEN is missing from local.properties. Add a line TMDB_TOKEN=<your key> and build again.")
+}
+
 android {
     namespace = "com.alisttracker"
     compileSdk = 36
@@ -26,8 +33,8 @@ android {
         applicationId = "com.alisttracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.1.0"
+        versionCode = 11
+        versionName = "1.1.1"
         buildConfigField("String", "TMDB_TOKEN", "\"${localProps.getProperty("TMDB_TOKEN", "")}\"")
     }
     signingConfigs {
