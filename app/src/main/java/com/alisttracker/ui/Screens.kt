@@ -781,6 +781,9 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (com.alisttracker.BuildConfig.TMDB_TOKEN.isBlank())
+                    Text("Movie search is off in this build: it has no TMDB key. Add TMDB_TOKEN to local.properties and rebuild.",
+                        color = Muted, fontSize = 12.sp)
                 val titleSuggestions = remember(title, existing) {
                     val q = title.trim()
                     if (q.length < 2 || q == initial?.title) emptyList() else existing.map { it.title }.distinct()
