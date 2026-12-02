@@ -90,7 +90,10 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             Auth.user.collect { u ->
                 user.value = u
-                if (u != null) cloud.start(u.uid) else cloud.stop()
+                if (u != null) {
+                    cloud.start(u.uid)
+                    fetchPosters()   // every start: fill in any poster that is still missing (no-op when none are)
+                } else cloud.stop()
             }
         }
     }
