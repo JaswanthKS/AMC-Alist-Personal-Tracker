@@ -80,7 +80,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
     val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val version = com.alisttracker.BuildConfig.VERSION_NAME
 
-    Box(Modifier.fillMaxSize().background(Bg)) {
+    Box(Modifier.fillMaxSize().appBackdrop()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { if (page == "main") onBack() else page = "main" }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Ink) }
@@ -130,18 +130,21 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                         }
                         if (Pal.mode == Mode.Sky) SetCard {
                             SetTitle("Sky")
-                            Text("Pick the sky behind every tab.", fontSize = 13.sp, color = Muted)
+                            Text("The same skies as in Budget Tracker. Pick the one behind every tab.", fontSize = 13.sp, color = Muted)
                             Spacer(Modifier.height(8.dp))
-                            GradientPresets.forEachIndexed { i, p ->
+                            Sky.entries.forEach { k ->
+                                val chosen = k == Pal.sky
+                                val onSky = if (k.dark) Color.White else Color(0xFF0F1B3D)
                                 Row(
                                     Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
-                                        .border(BorderStroke(if (i == Pal.sky) 2.dp else 0.dp, Color.White), RoundedCornerShape(14.dp))
-                                        .background(Brush.horizontalGradient(p.colors))
-                                        .clickable { Pal.setSky(ctx, i) }.padding(horizontal = 16.dp, vertical = 18.dp),
+                                        .border(BorderStroke(if (chosen) 2.dp else 0.dp, onSky), RoundedCornerShape(14.dp))
+                                        .background(Brush.horizontalGradient(k.stops))
+                                        .clickable { Pal.setSky(ctx, k) }.padding(horizontal = 16.dp, vertical = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(p.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                                    if (i == Pal.sky) Icon(Icons.Default.Check, null, tint = Color.White)
+                                    Text(k.label, color = onSky, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                                    if (chosen) Icon(Icons.Default.Check, null, tint = onSky)
+                                    else Text(k.altitude, color = onSky.copy(alpha = 0.8f), fontSize = 12.sp)
                                 }
                             }
                         }
@@ -214,7 +217,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                             }
                         }
                         val rows = listOf(
-                            Triple("Theme", if (Pal.mode == Mode.Sky) "Sky · " + GradientPresets[Pal.sky].name else Pal.mode.name, "colors"),
+                            Triple("Theme", if (Pal.mode == Mode.Sky) "Sky · " + Pal.sky.label else Pal.mode.name, "colors"),
                             Triple("Account and sync", if (status.startsWith("Synced")) "Up to date" else "", "account"),
                             Triple("Data and backup", "Backup, Excel", "data"),
                             Triple("Movie data", "Posters, duplicates", "movies"),
@@ -358,9 +361,9 @@ private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: ()
         ) {
             Box(
                 Modifier.padding(bottom = 10.dp, start = 14.dp, end = 14.dp).fillMaxWidth().height(32.dp).clip(RoundedCornerShape(10.dp))
-                    .background(Pal.cardOf(m)).border(0.5.dp, if (m == Mode.Light) Color(0xFFDADAE5) else Color(0xFF2A2A3C), RoundedCornerShape(10.dp))
+                    .background(Pal.cardOf(m)).border(0.5.dp, if (m == Mode.Light || (m == Mode.Sky && !Pal.sky.dark)) Color(0xFFDADAE5) else Color(0xFF2A2A3C), RoundedCornerShape(10.dp))
             ) {
-                Box(Modifier.padding(start = 10.dp, top = 11.dp).width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (m == Mode.Light) Color(0xFFA87512) else Color(0xFFE6B85C)))
+                Box(Modifier.padding(start = 10.dp, top = 11.dp).width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(when (m) { Mode.Light -> Color(0xFFA87512); Mode.Sky -> Pal.sky.accent; else -> Color(0xFFE6B85C) }))
             }
         }
         Spacer(Modifier.height(6.dp))
