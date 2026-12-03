@@ -4,6 +4,7 @@
 
 **A native Android app for tracking AMC A-List movie visits, and what the membership is really saving you.**
 
+[![CI](https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/JaswanthKS/AMC-Alist-Personal-Tracker?style=flat-square)](https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
@@ -21,10 +22,12 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 ## Contents
 
 - [Features](#features)
+- [Looks](#looks)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
 - [Release build](#release-build)
 - [Data and privacy](#data-and-privacy)
+- [Project layout](#project-layout)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -33,7 +36,8 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 ### Logging
 - **Movie log**: date, showtime, theater, screen, format, language, 3D, notes, swag and rating for every visit, with search and filters.
 - **Smart title search**: suggestions come from your own history first, then from every film TMDB knows, with poster and year.
-- **Add-your-own options**: theaters, formats, languages and swag lists grow as you use them.
+- **Full-screen log form**: pick date, showtime, theater, format, language, A-List type and swag with a tap, and see the total as you type.
+- **Add-your-own options**: theaters, formats, languages and swag lists grow as you use them, and the Lists tab shows one list at a time with how often each item is used.
 - **Filters**: rating, year, format, language, ticket type (A-List / Gift Card / Voucher / No A-List) and 3D.
 - **Other theaters**: visits outside A-List are tracked separately and never counted in A-List savings.
 - **Ratings**: 1–5 stars, saved to your account and in backups.
@@ -41,7 +45,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 
 ### Stats
 - **Savings**: A-List value vs. membership cost, value per $1, and whether each month paid for itself.
-- **Quick navigation**: jump buttons at the top of the Stats page, and tapping Stats again scrolls back to the top.
+- **Five pages**: Overview, Money, Theaters, Habits and Films, so nothing is buried in one long scroll. Tapping Stats again scrolls back to the top.
 - **Breakdowns**: theaters, formats, languages, screens, average ticket by format, and a monthly heatmap.
 - **Habits and records**: streaks, busiest days, multi-movie days, year vs. year, and per-film stats.
 - **Membership**: payments added automatically each month, with an editable current price that never changes past entries.
@@ -49,10 +53,25 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 ### Sharing and extras
 - **Rewind**: year-in-review summary you can share as an image.
 - **Ticket stub**: shareable high-resolution card for any visit, in three styles (Classic, Poster, Paper).
-- **Movie detail**: poster, cast, rating and overview from TMDB, with a gradient taken from the poster.
+- **Movie detail**: poster, cast, rating and overview from TMDB, with a fade taken from the poster's colors on every look.
 - **Watchlist**: search TMDB, add movies, get release reminders, and convert a title into a logged visit.
 - **Home screen widget**: this month's visits and savings at a glance.
 - **Backup and sync**: JSON backup and restore, styled Excel export, duplicate finder, and Google sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes.
+
+## Looks
+
+Choose **Dark**, **Black**, **Light** or **Sky** in Settings → Theme. Sky offers ten skies, from Sunrise to the Edge of light, shared with the sibling app Budget Tracker.
+
+<!--
+## Screenshots
+Add images to docs/screenshots and list them here, for example:
+<p>
+  <img src="docs/screenshots/log.png" width="22%" alt="Movie log" />
+  <img src="docs/screenshots/stats.png" width="22%" alt="Stats" />
+  <img src="docs/screenshots/rewind.png" width="22%" alt="Rewind" />
+  <img src="docs/screenshots/movie.png" width="22%" alt="Movie page" />
+</p>
+-->
 
 ## Tech stack
 
@@ -60,22 +79,24 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 | --- | --- |
 | Language | Kotlin 2.0 |
 | UI | Jetpack Compose, Material 3 |
-| Storage | Room |
+| Storage | Room (on device) |
+| Sync | Firebase Authentication (Google sign-in) and Firestore |
+| Background work | WorkManager (release reminders) |
 | Images | Coil |
 | Movie data | TMDB API |
-| Sync (optional) | Google Apps Script web app |
 | SDK | Min 26 (Android 8.0), target 36 |
 
 ## Getting started
 
-**Requirements:** Android Studio, a device or emulator running Android 8.0+, and a free [TMDB](https://www.themoviedb.org/settings/api) read access token.
+**Requirements:** Android Studio with JDK 17, a device or emulator running Android 8.0+, a free [TMDB](https://www.themoviedb.org/settings/api) read access token and a Firebase project of your own.
 
 1. Clone the repository and open the folder in Android Studio. Let Gradle sync.
 2. Add your TMDB token to `local.properties` (git-ignored; it is built into the app at compile time):
    ```properties
    TMDB_TOKEN=your_tmdb_v4_read_access_token
    ```
-3. Run the `app` configuration on a device or emulator.
+3. In the [Firebase console](https://console.firebase.google.com/), create a project, add two Android apps (`com.alisttracker` and `com.alisttracker.dev`), enable **Google** sign-in and **Firestore**, and download `google-services.json` into `app/` (git-ignored). Add your debug keystore's SHA-1 to the apps so sign-in works.
+4. Run the `app` configuration on a device or emulator.
 
 The debug build installs as **A-List DEV** (`com.alisttracker.dev`) with its own data, so it never touches your real app.
 
@@ -100,11 +121,28 @@ Select the `release` build variant, then choose **Build → Generate App Bundles
 
 ## Data and privacy
 
-Data is stored on the device (Room) and mirrored to Firestore under `users/{uid}/alist_*`. Add your own `app/google-services.json` (git-ignored) from a Firebase project with Google sign-in and Firestore enabled; the rules only need `users/{uid}/**` restricted to that user. See [PRIVACY.md](PRIVACY.md) for details.
+Data is stored on the device (Room) and mirrored to Firestore under `users/{uid}/alist_*`. Use rules that restrict `users/{uid}/**` to that user:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+```
+
+See [PRIVACY.md](PRIVACY.md) for what the app collects.
+
+## Project layout
+
+A short tour of the code is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 
-This is a personal project, but issues and suggestions are welcome. For code changes, please open a pull request from a feature branch with a clear description.
+This is a personal project, but issues and suggestions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, workflow and code style. Security problems go to [SECURITY.md](SECURITY.md), not public issues.
 
 ## License
 
