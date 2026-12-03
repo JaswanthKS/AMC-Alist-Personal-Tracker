@@ -72,7 +72,11 @@ internal val Color3D = Color(0xFFE879F9)
 
 internal val money = { v: Double -> String.format(Locale.US, "$%,.2f", v) }
 
-internal fun formatColor(f: String): Color = when {
+/** Format tag colour; a little deeper on light looks so it stays readable on white. */
+internal fun formatColor(f: String): Color = formatColorBase(f).let { if (Pal.light) androidx.compose.ui.graphics.lerp(it, Color.Black, 0.30f) else it }
+
+/** The plain colour, for images that are always drawn on a dark card (share cards). */
+internal fun formatColorBase(f: String): Color = when {
     f.equals("IMAX 70mm", true) -> Color(0xFF5FC9DC)
     f.contains("70mm") -> Gold
     f.contains("IMAX") -> Color(0xFF6FA8E8)
