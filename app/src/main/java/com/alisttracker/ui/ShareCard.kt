@@ -87,7 +87,7 @@ private fun starsLine(m: Movie) = "★".repeat(m.rating) + "☆".repeat(5 - m.ra
 private class Pill(val text: String, val color: Int)
 
 private fun pillsFor(m: Movie): List<Pill> = buildList {
-    add(Pill(m.format.ifBlank { "Standard" }, formatColor(m.format).toArgb()))
+    add(Pill(m.format.ifBlank { "Standard" }, formatColorBase(m.format).toArgb()))
     if (m.threeD) add(Pill("3D", Color3D.toArgb()))
     if (m.language.isNotBlank() && m.language != "English") add(Pill(m.language, Orange.toArgb()))
 }
@@ -140,7 +140,7 @@ private fun drawPosterInto(c: Canvas, poster: Bitmap?, rect: RectF, radius: Floa
 // ---------- Classic: dark ticket with the format colour ----------
 
 private fun drawClassic(c: Canvas, m: Movie, poster: Bitmap?) {
-    val accent = formatColor(m.format).toArgb()
+    val accent = formatColorBase(m.format).toArgb()
     c.drawColor(0xFF0B0B12.toInt())
     val card = RectF(0f, 0f, W, H)
     val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -188,7 +188,7 @@ private fun drawClassic(c: Canvas, m: Movie, poster: Bitmap?) {
 // ---------- Poster: the poster fills the card, text sits over a dark fade ----------
 
 private fun drawPosterStyle(c: Canvas, m: Movie, poster: Bitmap?) {
-    val accent = formatColor(m.format).toArgb()
+    val accent = formatColorBase(m.format).toArgb()
     c.drawColor(0xFF0B0B12.toInt())
     if (poster != null) drawPosterInto(c, poster, RectF(0f, 0f, W, H), 0f)
     else c.drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W, H, withAlpha(accent, 0.7f), 0xFF14141F.toInt(), Shader.TileMode.CLAMP) })

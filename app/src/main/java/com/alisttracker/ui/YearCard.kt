@@ -231,7 +231,7 @@ private fun drawCell(c: Canvas, m: Movie, x: Float, y: Float, posters: Map<Strin
     val metaBase = ratingBase + 40f * K
     c.drawText("$date · ", x, metaBase, datePaint)
     val fmt = m.format.ifBlank { "Standard" } + if (m.threeD) " 3D" else ""
-    c.drawText(fmt, x + datePaint.measureText("$date · "), metaBase, ycPaint(28f * K, formatColor(m.format).toArgb(), true))
+    c.drawText(fmt, x + datePaint.measureText("$date · "), metaBase, ycPaint(28f * K, formatColorBase(m.format).toArgb(), true))
 }
 
 /** Center-crops the poster into [rect]; a plain block when there is no poster (yet). */
