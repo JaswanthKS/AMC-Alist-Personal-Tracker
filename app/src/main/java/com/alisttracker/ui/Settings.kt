@@ -50,7 +50,7 @@ val GradientPresets = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -> Unit, onRefetch: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: () -> Unit) {
     var page by rememberSaveable { mutableStateOf("main") }
     BackHandler(onBack = onBack)
     BackHandler(enabled = page != "main") { page = "main" }
@@ -83,11 +83,11 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
     Box(Modifier.fillMaxSize().background(Bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (page == "main") onBack() else page = "main" }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                IconButton(onClick = { if (page == "main") onBack() else page = "main" }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Ink) }
                 Text(when (page) {
-                    "account" -> "Account"; "colors" -> "App colors"; "data" -> "Data and backup"
+                    "account" -> "Account"; "colors" -> "Theme"; "data" -> "Data and backup"
                     "movies" -> "Movie data"; "help" -> "Help and about"; else -> "Settings" },
-                    fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (page) {
@@ -96,7 +96,7 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 ProfileAvatar(user?.photoUrl?.toString(), (user?.displayName?.firstOrNull() ?: user?.email?.firstOrNull() ?: '?'), 56.dp)
                                 Column(Modifier.weight(1f)) {
-                                    Text(user?.displayName ?: "Signed in with Google", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                    Text(user?.displayName ?: "Signed in with Google", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                                     Text(user?.email ?: "", fontSize = 14.sp, color = Muted, maxLines = 1)
                                 }
                             }
@@ -117,19 +117,32 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                             }
                         }
                     }
-                    "colors" -> SetCard {
-                        Text("Pick the background gradient used on every tab.", fontSize = 13.sp, color = Muted)
-                        Spacer(Modifier.height(8.dp))
-                        GradientPresets.forEachIndexed { i, p ->
-                            Row(
-                                Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
-                                    .border(BorderStroke(if (i == selected) 2.dp else 0.dp, Color.White), RoundedCornerShape(14.dp))
-                                    .background(Brush.horizontalGradient(p.colors))
-                                    .clickable { onSelect(i) }.padding(horizontal = 16.dp, vertical = 18.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(p.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                                if (i == selected) Icon(Icons.Default.Check, null, tint = Color.White)
+                    "colors" -> {
+                        val ctx = LocalContext.current
+                        SetCard {
+                            Text("Choose how the app looks. Movie pages always take their colors from the poster.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            listOf(Mode.Dark, Mode.Black, Mode.Light, Mode.Sky).chunked(2).forEach { pair ->
+                                Row(Modifier.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    pair.forEach { m -> ModeCard(m, Pal.mode == m, Modifier.weight(1f)) { Pal.setMode(ctx, m) } }
+                                }
+                            }
+                        }
+                        if (Pal.mode == Mode.Sky) SetCard {
+                            SetTitle("Sky")
+                            Text("Pick the sky behind every tab.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            GradientPresets.forEachIndexed { i, p ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
+                                        .border(BorderStroke(if (i == Pal.sky) 2.dp else 0.dp, Color.White), RoundedCornerShape(14.dp))
+                                        .background(Brush.horizontalGradient(p.colors))
+                                        .clickable { Pal.setSky(ctx, i) }.padding(horizontal = 16.dp, vertical = 18.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(p.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                                    if (i == Pal.sky) Icon(Icons.Default.Check, null, tint = Color.White)
+                                }
                             }
                         }
                     }
@@ -184,7 +197,7 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                             }) { Text("Open privacy policy") }
                         }
                         SetCard {
-                            Text("A-List Tracker · $movieCount movies logged", color = Color.White)
+                            Text("A-List Tracker · $movieCount movies logged", color = Ink)
                             Text("Unofficial personal project, not affiliated with AMC Theatres. Movie data from TMDB.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
@@ -194,14 +207,14 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                                 val shown = user?.displayName?.substringBefore(' ').orEmpty()
                                 ProfileAvatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 46.dp)
                                 Column(Modifier.weight(1f)) {
-                                    Text(shown.ifBlank { "Your account" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                    Text(shown.ifBlank { "Your account" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                                     Text(user?.email ?: "Signed in with Google", fontSize = 13.sp, color = Muted, maxLines = 1)
                                 }
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
                             }
                         }
                         val rows = listOf(
-                            Triple("App colors", GradientPresets.getOrNull(selected)?.name ?: "", "colors"),
+                            Triple("Theme", if (Pal.mode == Mode.Sky) "Sky · " + GradientPresets[Pal.sky].name else Pal.mode.name, "colors"),
                             Triple("Account and sync", if (status.startsWith("Synced")) "Up to date" else "", "account"),
                             Triple("Data and backup", "Backup, Excel", "data"),
                             Triple("Movie data", "Posters, duplicates", "movies"),
@@ -211,11 +224,11 @@ fun SettingsScreen(vm: MainVM, selected: Int, movieCount: Int, onSelect: (Int) -
                             rows.forEachIndexed { i, (title, value, key) ->
                                 Row(Modifier.fillMaxWidth().clickable { page = key }.padding(horizontal = 16.dp).height(56.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                                    Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink)
                                     Text(value, fontSize = 13.sp, color = Muted, maxLines = 1)
                                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
                                 }
-                                if (i < rows.size - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Color.White.copy(alpha = 0.08f))
+                                if (i < rows.size - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Hair)
                             }
                         }
                         SetCard(Modifier.clickable { confirmOut = true }, padding = 0.dp) {
@@ -310,7 +323,7 @@ private fun SetCard(modifier: Modifier = Modifier, padding: androidx.compose.ui.
 
 @Composable
 private fun SetTitle(text: String) {
-    Text(text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(bottom = 4.dp))
+    Text(text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(bottom = 4.dp))
 }
 
 /** Opens the email app with the version and phone details filled in. Nothing is sent until the person presses Send. */
@@ -329,5 +342,32 @@ internal fun ProfileAvatar(photoUrl: String?, letter: Char, size: androidx.compo
         Text(letter.uppercaseChar().toString(), color = Color.White, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold)
         if (!photoUrl.isNullOrBlank() && photoUrl.startsWith("https://"))
             coil.compose.AsyncImage(model = photoUrl, contentDescription = "Profile photo", modifier = Modifier.size(size), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    }
+}
+
+
+/** A preview of one look, with its name underneath. */
+@Composable
+private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.fillMaxWidth().height(86.dp).clip(RoundedCornerShape(16.dp))
+                .background(Brush.verticalGradient(Pal.backgroundOf(m)))
+                .border(if (selected) 2.dp else 0.5.dp, if (selected) Gold else Hair, RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Box(
+                Modifier.padding(bottom = 10.dp, start = 14.dp, end = 14.dp).fillMaxWidth().height(32.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Pal.cardOf(m)).border(0.5.dp, if (m == Mode.Light) Color(0xFFDADAE5) else Color(0xFF2A2A3C), RoundedCornerShape(10.dp))
+            ) {
+                Box(Modifier.padding(start = 10.dp, top = 11.dp).width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (m == Mode.Light) Color(0xFFA87512) else Color(0xFFE6B85C)))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(m.name, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) Gold else Ink)
+            if (selected) { Spacer(Modifier.width(4.dp)); Icon(Icons.Default.Check, null, tint = Gold, modifier = Modifier.size(15.dp)) }
+        }
+        Spacer(Modifier.height(4.dp))
     }
 }

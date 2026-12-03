@@ -58,8 +58,8 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
 
     val rawTint = rememberPosterTint(poster?.let { "${IMG}w185$it" })
     val tint by animateColorAsState(rawTint ?: Color(0xFF2A2140), tween(700), label = "tint")
-    val pageTop = lerpColor(Bg, tint, 0.55f)
-    val pageMid = lerpColor(Bg, tint, 0.22f)
+    val pageTop = lerpColor(Bg, tint, if (Pal.light) 0.32f else 0.55f)
+    val pageMid = lerpColor(Bg, tint, if (Pal.light) 0.12f else 0.22f)
     val heroEnd = lerpColor(pageTop, pageMid, 0.5f)
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(pageTop, pageMid, Bg)))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -83,7 +83,7 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(m.title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 3)
+                        Text(m.title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 3)
                         Spacer(Modifier.height(4.dp))
                         val year = info?.optString("release", "").orEmpty().take(4)
                         val runtime = info?.optInt("runtime", 0) ?: 0
@@ -135,12 +135,12 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                             loading -> "Loading details…"
                             else -> "No online details found. Check your internet connection and the TMDB key."
                         },
-                        color = Color(0xFFD7D8E6), fontSize = 14.sp, lineHeight = 21.sp)
+                        color = InkSoft, fontSize = 14.sp, lineHeight = 21.sp)
                     val director = info?.optString("director", "").orEmpty()
                     if (director.isNotBlank()) {
                         Spacer(Modifier.height(10.dp))
                         Text("DIRECTED BY", fontSize = 11.sp, color = Muted, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
-                        Text(director, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(director, color = Ink, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -160,7 +160,7 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                                         }
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(p.optString("name"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text(p.optString("name"), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                     Text(p.optString("character"), color = Muted, fontSize = 11.sp, maxLines = 2)
                                 }
                             }
@@ -222,7 +222,7 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
 }
 
 @Composable
-private fun DetailRow(label: String, value: String, valueColor: Color = Color.White) {
+private fun DetailRow(label: String, value: String, valueColor: Color = Ink) {
     if (value.isBlank()) return
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
         Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.width(130.dp))

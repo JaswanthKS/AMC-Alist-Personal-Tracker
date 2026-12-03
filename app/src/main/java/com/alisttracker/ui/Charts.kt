@@ -124,7 +124,7 @@ fun SpendingCharts(movies: List<Movie>, subs: List<SubPayment>) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(10.dp).clip(CircleShape).background(formatColor(f)))
                         Spacer(Modifier.width(8.dp))
-                        Text(f, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(f, color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
                         Text(String.format(Locale.US, "%.0f%%", v / total * 100), color = Muted, fontSize = 12.sp)
                     }
                 }

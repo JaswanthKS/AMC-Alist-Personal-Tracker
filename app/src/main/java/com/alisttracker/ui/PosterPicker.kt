@@ -34,7 +34,7 @@ fun PosterPickerDialog(m: Movie, current: String?, vm: MainVM, onDismiss: () -> 
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 40.dp).clip(RoundedCornerShape(24.dp))
                 .background(Surface1).padding(16.dp)
         ) {
-            Text("Choose a poster", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("Choose a poster", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Text(m.title, fontSize = 13.sp, color = Muted, maxLines = 1)
             Spacer(Modifier.height(12.dp))
             val list = posters

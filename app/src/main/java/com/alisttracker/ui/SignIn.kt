@@ -35,8 +35,8 @@ fun SignInScreen() {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Red, onPrimary = Color.White, background = Bg, onBackground = Color.White,
-        surface = Surface1, onSurface = Color.White)) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Red, onPrimary = Color.White, background = Color(0xFF0B0B12), onBackground = Color.White,
+        surface = Color(0xFF14141F), onSurface = Color.White)) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(GradientPresets[0].colors)).safeDrawingPadding()) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),

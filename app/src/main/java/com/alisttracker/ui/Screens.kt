@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,21 +65,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // ---------- palette ----------
-internal val Bg = Color(0xFF0B0B12)
-internal val Surface1 = Color(0xFF14141F)
-internal val Surface2 = Color(0xFF1E1E2D)
-/** Thin outline for cards, instead of heavy color. */
-internal val Hair = Color(0xFF2A2A3C)
 /** Headings and big numbers: a serif gives the app a cinema-program feel. */
 internal val Serif = FontFamily.Serif
 internal val Red = Color(0xFFFF3B4E)
-internal val Gold = Color(0xFFE6B85C)
-internal val Teal = Color(0xFF2EC4B6)
-internal val Purple = Color(0xFF9B7BFF)
-internal val Blue = Color(0xFF4D9DE0)
-internal val Orange = Color(0xFFFF8A3D)
-internal val Green = Color(0xFF3DDC84)
-internal val Muted = Color(0xFF8B8DA0)
 internal val Color3D = Color(0xFFE879F9)
 
 internal val money = { v: Double -> String.format(Locale.US, "$%,.2f", v) }
@@ -123,10 +112,16 @@ fun AppRoot(vm: MainVM) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppContent(vm: MainVM) {
-    val scheme = darkColorScheme(
+    val scheme = if (Pal.light) lightColorScheme(
         primary = Red, onPrimary = Color.White, secondary = Gold,
-        background = Bg, onBackground = Color.White,
-        surface = Surface1, onSurface = Color.White,
+        background = Bg, onBackground = Ink,
+        surface = Surface1, onSurface = Ink,
+        surfaceVariant = Surface2, onSurfaceVariant = Muted,
+        surfaceContainerHigh = Surface2, surfaceContainer = Surface1
+    ) else darkColorScheme(
+        primary = Red, onPrimary = Color.White, secondary = Gold,
+        background = Bg, onBackground = Ink,
+        surface = Surface1, onSurface = Ink,
         surfaceVariant = Surface2, onSurfaceVariant = Muted,
         surfaceContainerHigh = Surface2, surfaceContainer = Surface1
     )
@@ -146,8 +141,7 @@ private fun AppContent(vm: MainVM) {
         val appCtx = LocalContext.current
         val scope = rememberCoroutineScope()
         val prefs = remember { appCtx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
-        var gradIdx by remember { mutableIntStateOf(prefs.getInt("gradient", 0).coerceIn(0, GradientPresets.lastIndex)) }
-        val grad = GradientPresets[gradIdx].colors
+        val grad = Pal.gradient
         val navColors = NavigationBarItemDefaults.colors(
             selectedIconColor = Color.White, selectedTextColor = Color.White,
             indicatorColor = Red, unselectedIconColor = Muted, unselectedTextColor = Muted)
@@ -158,6 +152,16 @@ private fun AppContent(vm: MainVM) {
                 override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
                     nav.onScroll(available.y)
                     return androidx.compose.ui.geometry.Offset.Zero
+                }
+            }
+        }
+        val view = androidx.compose.ui.platform.LocalView.current
+        val darkIcons = Pal.light && detailId == null && (tab != 2 || showSettings)
+        SideEffect {
+            (view.context as? android.app.Activity)?.window?.let { w ->
+                androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
+                    isAppearanceLightStatusBars = darkIcons
+                    isAppearanceLightNavigationBars = Pal.light
                 }
             }
         }
@@ -181,7 +185,7 @@ private fun AppContent(vm: MainVM) {
                 when (tab) {
                     0 -> LogScreen("Movie Log", "", movies, watchlist, vm, onLogWatch = { logging = it }, scrollToTop = logTap, onSettings = { showSettings = true }) { detailId = it.id }
                     1 -> DashboardScreen(movies, subs, options, vm, scrollToTop = statsTap)
-                    2 -> RewindScreen(movies, subs, vm, grad.take(2)) { detailId = it.id }
+                    2 -> RewindScreen(movies, subs, vm, Pal.rewind) { detailId = it.id }
                     else -> ListsScreen(movies, subs, options, vm) { showSettings = true }
                 }
             }
@@ -202,8 +206,7 @@ private fun AppContent(vm: MainVM) {
         }
 
         if (showSettings) SettingsScreen(
-            vm = vm, selected = gradIdx, movieCount = movies.size,
-            onSelect = { gradIdx = it; prefs.edit().putInt("gradient", it).apply() },
+            vm = vm, movieCount = movies.size,
             onRefetch = { vm.refetchAll() },
             onBack = { showSettings = false })
 
@@ -264,7 +267,7 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, fontFamily = Serif, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
+                Text(title, fontFamily = Serif, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
                 val account by vm.user.collectAsState()
                 Box(Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onSettings)) {
                     ProfileAvatar(account?.photoUrl?.toString(), account?.displayName?.firstOrNull() ?: account?.email?.firstOrNull() ?: '?', 38.dp)
@@ -349,10 +352,10 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, onClick: () -> Unit) {
                 }
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp)) {
-                Text(m.title, fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Color.White, maxLines = 2)
+                Text(m.title, fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Ink, maxLines = 2)
                 Spacer(Modifier.height(2.dp))
                 val whenLine = listOfNotNull(prettyDate(m.date), m.showtime.ifBlank { null }?.let { prettyTime(it) }).joinToString(" · ")
-                Text(whenLine, fontSize = 13.sp, color = Color(0xFFD7D8E6))
+                Text(whenLine, fontSize = 13.sp, color = InkSoft)
                 val where = listOfNotNull(m.theater.ifBlank { null }, m.screen?.let { "Screen $it" }).joinToString(" · ")
                 if (where.isNotBlank()) Text(where, fontSize = 12.sp, color = Muted)
                 Spacer(Modifier.height(8.dp))
@@ -368,7 +371,7 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, onClick: () -> Unit) {
                     strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
             })
             Column(Modifier.width(92.dp).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text(money(m.total), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color.White)
+                Text(money(m.total), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Ink)
                 if (m.rating > 0) Text("★".repeat(m.rating), fontSize = 12.sp, color = Gold, modifier = Modifier.padding(top = 4.dp))
             }
         }
@@ -376,7 +379,7 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, onClick: () -> Unit) {
 }
 
 @Composable
-fun Gauge(progress: Float, top: String, bottom: String, gaugeSize: Dp = 124.dp, color: Color = Color.White) {
+fun Gauge(progress: Float, top: String, bottom: String, gaugeSize: Dp = 124.dp, color: Color = Ink) {
     Box(Modifier.size(gaugeSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 14.dp.toPx()
@@ -396,7 +399,6 @@ fun Gauge(progress: Float, top: String, bottom: String, gaugeSize: Dp = 124.dp, 
 fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<Option>, vm: MainVM, scrollToTop: Int = 0) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val anchors = remember { mutableStateMapOf<String, Int>() }
     LaunchedEffect(scrollToTop) { if (scrollToTop > 0) scroll.animateScrollTo(0) }
     var addSub by remember { mutableStateOf(false) }
     var editPrice by remember { mutableStateOf(false) }
@@ -406,19 +408,23 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
     val multiple = if (s.subsPaid > 0) s.aListValue / s.subsPaid else 0.0
     val savedPct = if (s.aListValue > 0) (s.savings / s.aListValue).toFloat() else 0f
     Column(Modifier.fillMaxSize()) {
-    val jumps = listOf("Top" to "", "Concessions" to "concessions", "This month" to "month", "Spending" to "spending",
-        "Theaters & formats" to "theaters", "Habits" to "habits", "Films & years" to "films", "Membership" to "membership")
+    val statTabs = listOf("Overview", "Money", "Theaters", "Habits", "Films")
+    var stab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(stab) { scroll.scrollTo(0) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        jumps.forEach { (label, key) ->
-            Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Surface2)
-                    .clickable { scope.launch { scroll.animateScrollTo(if (key.isEmpty()) 0 else (anchors[key] ?: 0)) } }
-                    .padding(horizontal = 14.dp, vertical = 7.dp))
+        statTabs.forEachIndexed { i, label ->
+            val on = stab == i
+            Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                color = if (on) (if (Pal.light) Color.White else Color.Black) else Ink,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Gold else Surface2)
+                    .clickable { stab = i }
+                    .padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
     Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Your A-List", fontFamily = Serif, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(if (stab == 0) "Your A-List" else statTabs[stab], fontFamily = Serif, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = Ink)
 
+        StatPage(0, stab) {
         // Hero card with gauge
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
@@ -449,11 +455,12 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
             Tile("Gift card + voucher", "${s.giftCardMovies + s.voucherMovies}", Teal, Modifier.weight(1f))
         }
 
-        Anchor("concessions", anchors) {
+        }
+        StatPage(1, stab) {
         ConcessionsSection(movies)
 
         }
-        Anchor("month", anchors) {
+        StatPage(0, stab) {
         run {
             val now = LocalDate.now()
             val ms = monthSummary(movies, subs, now.year, now.monthValue)
@@ -469,7 +476,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
                         ms.cost <= 0 -> "Add this month's membership payment to see if it paid off."
                         ms.paidOff -> "Paid for itself — ${money(ms.net)} ahead of the ${money(ms.cost)} membership."
                         else -> "${money(ms.cost - ms.value)} of tickets to go to cover the ${money(ms.cost)} membership."
-                    }, color = if (ms.paidOff) Green else Color(0xFFD7D8E6), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }, color = if (ms.paidOff) Green else InkSoft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 if (total > 0) Text("$won of $total paid months earned back their membership", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 val wk = visitsLast7Days(movies)
                 Text("Last 7 days: $wk of ${Billing.WEEKLY_LIMIT} A-List movies used", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
@@ -487,11 +494,11 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         }
 
         }
-        Anchor("spending", anchors) {
+        StatPage(1, stab) {
         SpendingCharts(movies, subs)
         YearSavingsSection(movies, subs)
         }
-        Anchor("theaters", anchors) {
+        StatPage(2, stab) {
         Section("Theaters", Red) {
             val max = s.byTheater.maxOfOrNull { it.second } ?: 1
             s.byTheater.forEach { BarRow(it.first.ifBlank { "—" }, it.second, max, Red) }
@@ -508,13 +515,13 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(formatColor(f)))
                     Spacer(Modifier.width(8.dp))
-                    Text(f.ifBlank { "—" }, color = Color.White, modifier = Modifier.weight(1f))
-                    Text(money(avg), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(f.ifBlank { "—" }, color = Ink, modifier = Modifier.weight(1f))
+                    Text(money(avg), color = Ink, fontWeight = FontWeight.Bold)
                 }
             }
         }
         }
-        Anchor("habits", anchors) {
+        StatPage(3, stab) {
         StreaksSection(movies)
         HabitsSection(movies)
         MultiMovieDaysSection(movies)
@@ -535,23 +542,23 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
             }
         }
         }
-        Anchor("films", anchors) {
+        StatPage(4, stab) {
         RecordsSection(movies)
         YearCompareSection(movies, subs, vm)
         FilmStatsSection(movies, vm)
         }
-        Anchor("membership", anchors) {
+        StatPage(1, stab) {
         Section("Membership payments", Purple) {
             subs.groupBy { it.year }.forEach { (y, l) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                    Text("$y · ${l.size} months", color = Color.White, modifier = Modifier.weight(1f))
-                    Text(money(l.sumOf { it.amount }), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("$y · ${l.size} months", color = Ink, modifier = Modifier.weight(1f))
+                    Text(money(l.sumOf { it.amount }), color = Ink, fontWeight = FontWeight.Bold)
                 }
             }
             val price by vm.membershipPrice.collectAsState()
             val now = Billing.priceNow(price, subs)
             Spacer(Modifier.height(6.dp))
-            Text("Currently paying ${money(now)} / month", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Currently paying ${money(now)} / month", color = Ink, fontWeight = FontWeight.Bold)
             Text("Added automatically on the 30th of each month. A new price only changes months not charged yet.", color = Muted, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -579,10 +586,10 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
     if (addSub) SubDialog(onSave = { vm.saveSub(it); addSub = false }, onDismiss = { addSub = false })
 }
 
-/** Wraps a block of stats sections and records where it starts so the jump chips can scroll to it. */
+/** One page of the Stats tab; only the page that is selected is shown. */
 @Composable
-private fun Anchor(key: String, anchors: MutableMap<String, Int>, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().onGloballyPositioned { anchors[key] = it.positionInParent().y.toInt() }, verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+private fun StatPage(page: Int, selected: Int, content: @Composable ColumnScope.() -> Unit) {
+    if (page == selected) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
 }
 
 @Composable
@@ -595,7 +602,7 @@ fun Tile(label: String, value: String, accent: Color, modifier: Modifier = Modif
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
         Spacer(Modifier.height(8.dp))
-        Text(value, fontFamily = Serif, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+        Text(value, fontFamily = Serif, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
         Text(label, fontSize = 12.sp, color = Muted)
     }
 }
@@ -606,7 +613,7 @@ fun Section(title: String, accent: Color, content: @Composable ColumnScope.() ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = 0.9f)))
             Spacer(Modifier.width(8.dp))
-            Text(title, fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Color.White)
+            Text(title, fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Ink)
         }
         Spacer(Modifier.height(10.dp))
         content()
@@ -617,8 +624,8 @@ fun Section(title: String, accent: Color, content: @Composable ColumnScope.() ->
 fun BarRow(label: String, count: Int, max: Int, color: Color) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row {
-            Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("$count", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(label, color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("$count", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
         Spacer(Modifier.height(4.dp))
         Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Surface2)) {
@@ -632,7 +639,7 @@ fun ListsScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<Optio
     var pendingDelete by remember { mutableStateOf<Option?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Lists", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+            Text("Lists", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
         }
         Text("Add a new theater, format, language or swag item here. It shows up in the movie form and on Stats.", fontSize = 13.sp, color = Muted)
         // One section per list in data/Lists.kt, so a list added there shows up here by itself.
@@ -645,7 +652,7 @@ fun ListsScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<Optio
                 Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(aListColor(it)))
                     Spacer(Modifier.width(8.dp))
-                    Text(it, color = Color.White)
+                    Text(it, color = Ink)
                 }
             }
             Text("Fixed, because the savings math depends on them.", fontSize = 12.sp, color = Muted)
@@ -674,7 +681,7 @@ private fun OptionSection(
     Section(title, accent) {
         items.forEach { o ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(o.value, color = Color.White, modifier = Modifier.weight(1f))
+                Text(o.value, color = Ink, modifier = Modifier.weight(1f))
                 Text("${usage(o.value)} used", fontSize = 12.sp, color = Muted)
                 IconButton(onClick = { onDelete(o) }) { Icon(Icons.Default.Close, "Remove", tint = Muted) }
             }
@@ -965,7 +972,7 @@ private fun FilterDropdown(label: String, value: String, options: List<String>, 
         Box(Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Surface2).clickable { open = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(value, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(value, color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 Icon(Icons.Default.KeyboardArrowDown, null, tint = Muted)
             }
             DropdownMenu(open, { open = false }) {
@@ -1007,6 +1014,6 @@ private fun FiltersDialog(
 
 @Composable
 private fun FilterTag(label: String, on: Boolean, onClick: () -> Unit) {
-    Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else Color(0xFFD7D8E6),
+    Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else InkSoft,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Red else Surface2).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp))
 }

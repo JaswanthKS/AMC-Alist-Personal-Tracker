@@ -45,7 +45,7 @@ private fun YearChips(years: List<Int>, sel: Int, accent: Color, onPick: (Int) -
         (listOf(0) + years).forEach { y ->
             val on = y == sel
             Text(
-                if (y == 0) "All time" else "$y", color = if (on) Color.Black else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                if (y == 0) "All time" else "$y", color = if (on) Color.Black else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) accent else Surface2)
                     .clickable { onPick(y) }.padding(horizontal = 16.dp, vertical = 9.dp)
             )
@@ -56,7 +56,7 @@ private fun YearChips(years: List<Int>, sel: Int, accent: Color, onPick: (Int) -
 @Composable
 private fun SubHead(text: String) {
     Spacer(Modifier.height(10.dp))
-    Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    Text(text, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
 }
 
 /** Movies per language, for all time or one year. */
@@ -85,7 +85,7 @@ fun LanguageSection(movies: List<Movie>) {
                         .sortedByDescending { p -> p.second }.joinToString(" · ") { p -> "${p.first} ${p.second}" }
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                         Text("$y", color = Muted, fontSize = 12.sp, modifier = Modifier.width(44.dp))
-                        Text(line, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text(line, color = Ink, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -128,7 +128,7 @@ fun HabitsSection(movies: List<Movie>) {
             Text("Favorite day", color = Muted, fontSize = 12.sp)
             Text(
                 DayOfWeek.of(topDay + 1).getDisplayName(TextStyle.FULL, Locale.US) + " · ${byDay[topDay] * 100 / dayTotal}%",
-                color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold
+                color = Ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold
             )
             val weekend = byDay[4] + byDay[5] + byDay[6]
             Text("Fri–Sun: ${weekend * 100 / dayTotal}% of visits · Mon–Thu: ${100 - weekend * 100 / dayTotal}%", color = Muted, fontSize = 12.sp)
@@ -139,7 +139,7 @@ fun HabitsSection(movies: List<Movie>) {
                 val topSlot = bySlot.indices.maxByOrNull { bySlot[it] } ?: 0
                 Spacer(Modifier.height(12.dp))
                 Text("Favorite showtime", color = Muted, fontSize = 12.sp)
-                Text(SLOTS[topSlot] + " · ${bySlot[topSlot] * 100 / slotTotal}%", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text(SLOTS[topSlot] + " · ${bySlot[topSlot] * 100 / slotTotal}%", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(8.dp))
                 val smax = bySlot.maxOrNull() ?: 1
                 for (i in 0 until 4) BarRow(SLOTS[i], bySlot[i], smax, Blue)
@@ -200,7 +200,7 @@ fun RecordsSection(movies: List<Movie>) {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(r.label, color = Muted, fontSize = 12.sp)
-                    Text(r.sub, color = Color.White, fontSize = 13.sp, maxLines = 2)
+                    Text(r.sub, color = Ink, fontSize = 13.sp, maxLines = 2)
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(r.value, color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
@@ -268,10 +268,10 @@ fun YearCompareSection(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM) 
             val xWins = xn != null && yn != null && xn > yn
             val yWins = xn != null && yn != null && yn > xn
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                Text(x.label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1.1f))
-                Text(x.text, color = if (xWins) Green else Color.White, fontWeight = if (xWins) FontWeight.ExtraBold else FontWeight.Normal,
+                Text(x.label, color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1.1f))
+                Text(x.text, color = if (xWins) Green else Ink, fontWeight = if (xWins) FontWeight.ExtraBold else FontWeight.Normal,
                     fontSize = 13.sp, textAlign = TextAlign.End, maxLines = 2, modifier = Modifier.weight(1f))
-                Text(y.text, color = if (yWins) Green else Color.White, fontWeight = if (yWins) FontWeight.ExtraBold else FontWeight.Normal,
+                Text(y.text, color = if (yWins) Green else Ink, fontWeight = if (yWins) FontWeight.ExtraBold else FontWeight.Normal,
                     fontSize = 13.sp, textAlign = TextAlign.End, maxLines = 2, modifier = Modifier.weight(1f))
             }
         }
@@ -320,8 +320,8 @@ fun FilmStatsSection(movies: List<Movie>, vm: MainVM) {
                 Tile("Avg length", if (timedVisits > 0) hm(minutes / timedVisits) else "—", Blue, Modifier.weight(1f))
             }
             if (minutes > 0) Text(String.format(Locale.US, "That is %.1f full days in a theater seat", minutes / 1440.0), color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            if (longest != null) Text("Longest: ${longest.title} · ${hm(infos[longest.title]?.runtime ?: 0)}", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-            if (shortest != null && shortest.title != longest?.title) Text("Shortest: ${shortest.title} · ${hm(infos[shortest.title]?.runtime ?: 0)}", color = Color.White, fontSize = 13.sp)
+            if (longest != null) Text("Longest: ${longest.title} · ${hm(infos[longest.title]?.runtime ?: 0)}", color = Ink, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            if (shortest != null && shortest.title != longest?.title) Text("Shortest: ${shortest.title} · ${hm(infos[shortest.title]?.runtime ?: 0)}", color = Ink, fontSize = 13.sp)
             if (genres.isNotEmpty()) {
                 SubHead("Top genres (visits)")
                 val max = genres.first().second
