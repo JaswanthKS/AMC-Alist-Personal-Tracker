@@ -74,10 +74,10 @@ fun FormatYearSection(movies: List<Movie>, formatOptions: List<String>) {
         }
         Spacer(Modifier.height(14.dp))
         Column(Modifier.clickable { showList = !showList }) {
-            Text("${matches.size}", fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, color = if (format == ALL_FORMATS) Color.White else formatColor(format))
+            Text("${matches.size}", fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, color = if (format == ALL_FORMATS) Ink else formatColor(format))
             Text(
                 if (matches.isEmpty()) "No $formatLabel in $yearLabel" else "$formatLabel in $yearLabel",
-                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
             )
             if (matches.isNotEmpty()) {
                 val extra = buildList {
@@ -93,7 +93,7 @@ fun FormatYearSection(movies: List<Movie>, formatOptions: List<String>) {
             matches.forEach { m ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(prettyDate(m.date), color = Muted, fontSize = 12.sp, modifier = Modifier.width(92.dp))
-                    Text(m.title, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(m.title, color = Ink, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
                     if (format == ALL_FORMATS || format == THREE_D) {
                         Text(m.format.ifBlank { "Standard" }, color = formatColor(m.format), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
@@ -113,7 +113,7 @@ fun FormatYearSection(movies: List<Movie>, formatOptions: List<String>) {
             rewatched.forEach { visits ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                     Row {
-                        Text(visits.first().title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(visits.first().title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Text("×${visits.size}", color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                     }
                     Text(
@@ -135,7 +135,7 @@ internal fun <T> Picker(label: String, modifier: Modifier, options: List<Pair<St
                 .padding(start = 14.dp, end = 8.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(label, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
             Icon(Icons.Default.KeyboardArrowDown, null, tint = Muted)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

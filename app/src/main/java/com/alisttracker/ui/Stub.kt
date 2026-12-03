@@ -92,7 +92,7 @@ fun StubDialog(m: Movie, poster: String?, onDismiss: () -> Unit) {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Red)
                 ) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(8.dp)); Text(if (busy) "Preparing…" else "Share") }
-                OutlinedButton(onClick = onDismiss) { Text("Close", color = androidx.compose.ui.graphics.Color.White) }
+                OutlinedButton(onClick = onDismiss) { Text("Close", color = Ink) }
             }
         }
     }

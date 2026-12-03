@@ -68,7 +68,7 @@ fun WatchlistPane(items: List<WatchItem>, vm: MainVM, onLog: (WatchItem) -> Unit
         item {
             Button(
                 onClick = { adding = true }, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Surface1, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = Surface1, contentColor = Ink),
                 shape = RoundedCornerShape(16.dp)
             ) { Icon(Icons.Default.Add, null, tint = Red); Spacer(Modifier.width(6.dp)); Text("Add a movie to watch") }
         }
@@ -104,7 +104,7 @@ fun WatchlistPane(items: List<WatchItem>, vm: MainVM, onLog: (WatchItem) -> Unit
                 }
                 Column(Modifier.weight(1f).padding(12.dp)) {
                     Row(verticalAlignment = Alignment.Top) {
-                        Text(w.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White, maxLines = 2, modifier = Modifier.weight(1f))
+                        Text(w.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Ink, maxLines = 2, modifier = Modifier.weight(1f))
                         Icon(Icons.Default.Close, "Remove", tint = Muted, modifier = Modifier.size(20.dp).clickable { removing = w })
                     }
                     Spacer(Modifier.height(2.dp))

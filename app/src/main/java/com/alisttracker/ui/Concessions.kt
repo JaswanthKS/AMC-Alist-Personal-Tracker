@@ -70,7 +70,7 @@ fun ConcessionsEditor(bought: Boolean, onBought: (Boolean) -> Unit, rows: Mutabl
             listOf(true to "Yes", false to "No").forEach { (v, label) ->
                 val on = bought == v
                 Text(
-                    label, color = if (on) Color.Black else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    label, color = if (on) Color.Black else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Orange else Surface2)
                         .clickable { onBought(v); if (v && rows.isEmpty()) rows.add(ConcRow()) }.padding(horizontal = 22.dp, vertical = 8.dp)
                 )
@@ -120,7 +120,7 @@ fun ConcessionsSection(movies: List<Movie>) {
             (listOf(0) + years).forEach { y ->
                 val on = y == sel
                 Text(
-                    if (y == 0) "All time" else "$y", color = if (on) Color.Black else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    if (y == 0) "All time" else "$y", color = if (on) Color.Black else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Orange else Surface2)
                         .clickable { year = y; showAll = false }.padding(horizontal = 16.dp, vertical = 9.dp)
                 )
@@ -138,13 +138,13 @@ fun ConcessionsSection(movies: List<Movie>) {
         }
         Text("Bought something on ${inYear.size} of $visitsAll visits", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(10.dp))
-        Text("Paid with", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("Paid with", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         val max = byPay.maxOfOrNull { it.third }?.coerceAtLeast(0.01) ?: 1.0
         byPay.forEach { (k, n, sum) ->
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row {
-                    Text("$k · $n×", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text(money(sum), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("$k · $n×", color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(money(sum), color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Surface2)) {
@@ -154,25 +154,25 @@ fun ConcessionsSection(movies: List<Movie>) {
         }
         if (topItems.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Text("Most bought", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("Most bought", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             topItems.forEach { (name, n, sum) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                    Text("$name · $n×", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("$name · $n×", color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text(money(sum), color = Muted, fontSize = 13.sp)
                 }
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text("Purchases", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("Purchases", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         shown.forEach { m ->
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 Row {
                     Text(prettyDate(m.date) + " · " + m.title, color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                    Text(money(m.concItems().sumOf { it.price }), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(money(m.concItems().sumOf { it.price }), color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 m.concItems().forEach { it ->
                     Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                        Text(it.what.ifBlank { "Concessions" }, color = Color(0xFFD7D8E6), fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(it.what.ifBlank { "Concessions" }, color = InkSoft, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
                         Text(money(it.price) + if (it.pay.isNotBlank()) " · ${it.pay}" else "", color = Muted, fontSize = 12.sp)
                     }
                 }

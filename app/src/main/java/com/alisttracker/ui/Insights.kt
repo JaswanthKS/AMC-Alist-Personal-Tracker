@@ -58,7 +58,7 @@ fun YearSavingsSection(movies: List<Movie>, subs: List<SubPayment>) {
         Text(
             "${money(value)} of free tickets for ${money(cost)} in membership" +
                 if (cost > 0) String.format(Locale.US, " · %.1f× return", value / cost) else "",
-            color = Color.White, fontSize = 13.sp
+            color = Ink, fontSize = 13.sp
         )
         if (paidMonths > 0) Text("$wonMonths of $paidMonths paid months earned back the membership", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
         if (best != null) Text("Best month: ${monthNames[best.index]} (+${money(best.value.net)})", color = Gold, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
@@ -80,7 +80,7 @@ fun YearSavingsSection(movies: List<Movie>, subs: List<SubPayment>) {
                 Column(Modifier.width(78.dp), horizontalAlignment = Alignment.End) {
                     Text(
                         if (r.cost > 0) (if (r.net >= 0) "+" else "-") + money(kotlin.math.abs(r.net)) else money(r.value),
-                        color = if (r.cost <= 0) Color.White else if (r.net >= 0) Green else Red, fontWeight = FontWeight.Bold, fontSize = 13.sp
+                        color = if (r.cost <= 0) Ink else if (r.net >= 0) Green else Red, fontWeight = FontWeight.Bold, fontSize = 13.sp
                     )
                     Text("${r.visits} visit${if (r.visits == 1) "" else "s"}", color = Muted, fontSize = 10.sp)
                 }
@@ -136,7 +136,7 @@ fun StreaksSection(movies: List<Movie>) {
         }
         Text(
             if (cur > 0) "$cur week${if (cur == 1) "" else "s"} in a row with a movie" else "No movie this week yet — start a new streak",
-            color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)
+            color = Ink, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)
         )
         Text(
             "Best: $bestLen week${if (bestLen == 1) "" else "s"} in a row, ending the week of ${nice(bestEnd.toString())}",
@@ -144,11 +144,11 @@ fun StreaksSection(movies: List<Movie>) {
         )
         Spacer(Modifier.height(10.dp))
         Text("Longest gap between movies", color = Muted, fontSize = 12.sp)
-        Text("$gap days", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        Text("$gap days", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
         if (gap > 0) Text("${nice(gapFrom.toString())} → ${nice(gapTo.toString())}", color = Muted, fontSize = 12.sp)
         Text("Days since your last movie: $sinceLast", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(12.dp))
-        Text("Milestones", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("Milestones", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         reached.reversed().forEach { n ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (n == 1) "First movie" else "Movie #$n", color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.width(110.dp))
@@ -196,14 +196,14 @@ fun TheaterStatsSection(movies: List<Movie>) {
             color = Gold, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
         )
         Spacer(Modifier.height(10.dp))
-        Text("Formats here", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("Formats here", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         val fmax = formats.maxOfOrNull { it.second } ?: 1
         formats.forEach { BarRow(it.first, it.second, fmax, formatColor(it.first)) }
         if (totalScreens in 1..60) {
             val missing = (1..totalScreens).filter { (screenVisits[it] ?: 0) == 0 }
             val smax = (screenVisits.values.maxOrNull() ?: 1).coerceAtLeast(1)
             Spacer(Modifier.height(10.dp))
-            Text("Screens", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("Screens", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text("Visited ${totalScreens - missing.size} of $totalScreens screens", color = Muted, fontSize = 12.sp)
             (1..totalScreens).chunked(5).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -232,7 +232,7 @@ fun TheaterStatsSection(movies: List<Movie>) {
         }
         if (years.size > 1) {
             Spacer(Modifier.height(10.dp))
-            Text("By year", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("By year", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             val ymax = years.maxOf { it.second }
             years.forEach { BarRow(it.first, it.second, ymax, Orange) }
         }
@@ -246,7 +246,7 @@ fun TheaterStatsSection(movies: List<Movie>) {
                         items(seen, key = { it.id }) { m ->
                             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(nice(m.date), color = Muted, fontSize = 13.sp, modifier = Modifier.width(96.dp))
-                                Text(m.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Text(m.title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             }
                         }
                     }

@@ -47,7 +47,7 @@ fun MultiMovieDaysSection(movies: List<Movie>) {
             counts.forEach { n ->
                 val on = n == sel
                 Text(
-                    "$n movies", color = if (on) Color.Black else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    "$n movies", color = if (on) Color.Black else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Orange else Surface2)
                         .clickable { picked = n; showAll = false }.padding(horizontal = 16.dp, vertical = 9.dp)
                 )
@@ -55,7 +55,7 @@ fun MultiMovieDaysSection(movies: List<Movie>) {
         }
         Spacer(Modifier.height(12.dp))
         Text("Last time you watched $sel in one day", color = Muted, fontSize = 12.sp)
-        Text(niceDay(matching.first().first), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Text(niceDay(matching.first().first), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
         Text(
             "${matching.size} day${if (matching.size == 1) "" else "s"} with exactly $sel movies",
             color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
@@ -66,7 +66,7 @@ fun MultiMovieDaysSection(movies: List<Movie>) {
                 Text(niceDay(date), color = Gold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 visits.forEach { m ->
                     Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                        Text(m.title, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(m.title, color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
                         Text(
                             listOfNotNull(m.showtime.ifBlank { null }?.let { prettyTime(it) }, m.format.ifBlank { "Standard" }).joinToString(" · "),
                             color = formatColor(m.format), fontSize = 11.sp, fontWeight = FontWeight.SemiBold
