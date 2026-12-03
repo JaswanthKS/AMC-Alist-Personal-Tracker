@@ -180,7 +180,7 @@ private fun AppContent(vm: MainVM) {
                         android.widget.Toast.makeText(appCtx, vm.cloud.status.value, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 },
-                modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(grad)).nestedScroll(scrollWatcher).statusBarsPadding()
+                modifier = Modifier.fillMaxSize().appBackdrop().nestedScroll(scrollWatcher).statusBarsPadding()
             ) {
                 when (tab) {
                     0 -> LogScreen("Movie Log", "", movies, watchlist, vm, onLogWatch = { logging = it }, scrollToTop = logTap, onSettings = { showSettings = true }) { detailId = it.id }
