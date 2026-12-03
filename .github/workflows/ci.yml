@@ -22,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       # The real google-services.json is git-ignored. Compiling only needs a file of the right shape,
       # so CI writes a placeholder for the release and debug (.dev) package names.
