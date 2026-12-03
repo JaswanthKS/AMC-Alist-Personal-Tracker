@@ -26,6 +26,7 @@ jobs:
 
       # The real google-services.json is git-ignored. Compiling only needs a file of the right shape,
       # so CI writes a placeholder for the release and debug (.dev) package names.
+      # The web OAuth client (type 3) is needed so the plugin generates default_web_client_id, which Cloud.kt reads.
       - name: Write placeholder Firebase config
         run: |
           cat > app/google-services.json <<'JSON'
@@ -34,10 +35,12 @@ jobs:
             "client": [
               {
                 "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "com.alisttracker" } },
+                "oauth_client": [ { "client_id": "000000000000-ci.apps.googleusercontent.com", "client_type": 3 } ],
                 "api_key": [ { "current_key": "ci-placeholder-key" } ]
               },
               {
                 "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000001", "android_client_info": { "package_name": "com.alisttracker.dev" } },
+                "oauth_client": [ { "client_id": "000000000000-ci.apps.googleusercontent.com", "client_type": 3 } ],
                 "api_key": [ { "current_key": "ci-placeholder-key" } ]
               }
             ],
