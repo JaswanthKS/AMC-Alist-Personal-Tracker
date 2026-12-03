@@ -361,7 +361,7 @@ private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: ()
         ) {
             Box(
                 Modifier.padding(bottom = 10.dp, start = 14.dp, end = 14.dp).fillMaxWidth().height(32.dp).clip(RoundedCornerShape(10.dp))
-                    .background(Pal.cardOf(m)).border(0.5.dp, if (m == Mode.Light || (m == Mode.Sky && !Pal.sky.dark)) Color(0xFFDADAE5) else Color(0xFF2A2A3C), RoundedCornerShape(10.dp))
+                    .background(Pal.cardOf(m)).border(0.5.dp, if (m == Mode.Light || (m == Mode.Sky && !Pal.sky.dark)) Color(0xFFDADAE5) else Color(0xFF3E4154), RoundedCornerShape(10.dp))
             ) {
                 Box(Modifier.padding(start = 10.dp, top = 11.dp).width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(when (m) { Mode.Light -> Color(0xFFA87512); Mode.Sky -> Pal.sky.accent; else -> Color(0xFFE6B85C) }))
             }

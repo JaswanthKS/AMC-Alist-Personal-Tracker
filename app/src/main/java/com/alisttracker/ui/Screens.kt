@@ -25,6 +25,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -641,27 +644,50 @@ fun BarRow(label: String, count: Int, max: Int, color: Color) {
 @Composable
 fun ListsScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<Option>, vm: MainVM, onSettings: () -> Unit) {
     var pendingDelete by remember { mutableStateOf<Option?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Lists", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    val kinds = Lists.kinds
+    val accents = listOf(Red, Blue, Teal, Gold, Purple, Orange, Green)
+    val scroll = rememberScrollState()
+    LaunchedEffect(page) { scroll.scrollTo(0) }
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+            Text("Lists", fontFamily = Serif, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("What shows up in the movie form and on Stats.", fontSize = 13.sp, color = Muted)
         }
-        Text("Add a new theater, format, language or swag item here. It shows up in the movie form and on Stats.", fontSize = 13.sp, color = Muted)
-        // One section per list in data/Lists.kt, so a list added there shows up here by itself.
-        val accents = listOf(Red, Blue, Teal, Gold, Purple, Orange, Green)
-        Lists.kinds.forEachIndexed { i, k ->
-            OptionSection(k.label, accents[i % accents.size], k.type, options, { v -> movies.count { m -> k.get(m) == v } }, { vm.addOption(k.type, it) }) { pendingDelete = it }
+        // one list at a time, with how many items each has
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            kinds.forEachIndexed { i, k ->
+                val on = page == i
+                val n = options.count { it.type == k.type }
+                Text("${k.label.substringBefore(" /")} · $n", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (on) (if (Pal.light) Color.White else Color.Black) else Ink,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) accents[i % accents.size] else Surface2)
+                        .clickable { page = i }.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+            val on = page == kinds.size
+            Text("A-List types", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                color = if (on) (if (Pal.light) Color.White else Color.Black) else Ink,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Green else Surface2)
+                    .clickable { page = kinds.size }.padding(horizontal = 16.dp, vertical = 8.dp))
         }
-        Section("A-List types", Green) {
-            listOf("Yes", "No", "Gift Card", "Voucher").forEach {
-                Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(aListColor(it)))
-                    Spacer(Modifier.width(8.dp))
-                    Text(it, color = Ink)
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val k = kinds.getOrNull(page)
+            if (k != null) {
+                OptionSection(k.label, accents[page % accents.size], k.type, options, { v -> movies.count { m -> k.get(m) == v } }, { vm.addOption(k.type, it) }) { pendingDelete = it }
+            } else {
+                Section("A-List types", Green) {
+                    listOf("Yes", "No", "Gift Card", "Voucher").forEach {
+                        Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(aListColor(it)))
+                            Spacer(Modifier.width(8.dp))
+                            Text(it, color = Ink)
+                        }
+                    }
+                    Text("Fixed, because the savings math depends on them.", fontSize = 12.sp, color = Muted)
                 }
             }
-            Text("Fixed, because the savings math depends on them.", fontSize = 12.sp, color = Muted)
+            Spacer(Modifier.height(110.dp))
         }
-        Spacer(Modifier.height(110.dp))
     }
     pendingDelete?.let { o ->
         AlertDialog(
@@ -679,17 +705,10 @@ private fun OptionSection(
     title: String, accent: Color, type: String, options: List<Option>,
     usage: (String) -> Int, onAdd: (String) -> Unit, onDelete: (Option) -> Unit
 ) {
-    val items = options.filter { it.type == type }
+    val items = remember(options, type) { options.filter { it.type == type } }
     var text by remember { mutableStateOf("") }
     val ctx = LocalContext.current
     Section(title, accent) {
-        items.forEach { o ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(o.value, color = Ink, modifier = Modifier.weight(1f))
-                Text("${usage(o.value)} used", fontSize = 12.sp, color = Muted)
-                IconButton(onClick = { onDelete(o) }) { Icon(Icons.Default.Close, "Remove", tint = Muted) }
-            }
-        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 text, { text = it.take(Lists.MAX_LEN) }, singleLine = true,
@@ -704,9 +723,21 @@ private fun OptionSection(
                     val v = r.value
                     if (v != null) { onAdd(v); text = "" }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = if (Pal.light) Color.White else Color.Black)
             ) { Text("Add") }
         }
+        Spacer(Modifier.height(4.dp))
+        val sorted = items.sortedByDescending { usage(it.value) }
+        sorted.forEachIndexed { i, o ->
+            val n = usage(o.value)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(o.value, color = Ink, modifier = Modifier.weight(1f))
+                Text(if (n == 0) "not used yet" else "$n used", fontSize = 12.sp, color = Muted)
+                IconButton(onClick = { onDelete(o) }) { Icon(Icons.Default.Close, "Remove", tint = Muted) }
+            }
+            if (i < sorted.lastIndex) HorizontalDivider(color = Hair)
+        }
+        if (items.isEmpty()) Text("Nothing here yet. Add the first one above.", fontSize = 13.sp, color = Muted)
     }
 }
 
@@ -736,7 +767,7 @@ fun SubDialog(onSave: (SubPayment) -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, search: suspend (String) -> List<com.alisttracker.data.Posters.Hit> = { emptyList() }, onSave: (Movie) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit) {
     var date by remember { mutableStateOf(initial?.date ?: LocalDate.now().toString()) }
@@ -775,94 +806,151 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
     val theaters = opt(OptType.THEATER, existing.map { it.theater })
     val swagOpts = opt(OptType.SWAG, existing.map { it.swag })
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Log a movie" else "Edit movie") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (com.alisttracker.BuildConfig.TMDB_TOKEN.isBlank())
-                    Text("Movie search is off in this build: it has no TMDB key. Add TMDB_TOKEN to local.properties and rebuild.",
-                        color = Muted, fontSize = 12.sp)
-                val titleSuggestions = remember(title, existing) {
-                    val q = title.trim()
-                    if (q.length < 2 || q == initial?.title) emptyList() else existing.map { it.title }.distinct()
-                        .filter { it.contains(q, ignoreCase = true) && !it.equals(q, ignoreCase = true) }
-                        .sortedBy { if (it.startsWith(q, ignoreCase = true)) 0 else 1 }.take(4)
+    fun save() {
+        if (title.isBlank()) return
+        runCatching { LocalDate.parse(date) }.getOrNull() ?: return
+        val savedConc = if (concBought) concRows.map { it.toItem() }.filter { it.price > 0 } else emptyList()
+        onSave(Movie(
+            id = initial?.id ?: 0, date = date, title = title.trim(),
+            ticket = ticket.toDoubleOrNull() ?: 0.0, fee = fee.toDoubleOrNull() ?: 0.0,
+            format = format, language = language, theater = theater,
+            screen = screen.toIntOrNull(), showtime = showtime, alist = alist, threeD = threeD,
+            notes = notes, swag = swag, amc = amc, rating = rating,
+            concessions = savedConc.sumOf { it.price }, concessionsPay = payLabel(savedConc), concessionItems = encodeConc(savedConc),
+            posterPath = if (initial != null && initial.title == title.trim()) initial.posterPath else if (pickedTitle == title.trim()) pickedPoster else ""))
+    }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val money2 = (ticket.toDoubleOrNull() ?: 0.0) + (fee.toDoubleOrNull() ?: 0.0)
+    val decimal = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        val light = Pal.light
+        SideEffect {
+            (view.parent as? DialogWindowProvider)?.window?.let { w ->
+                androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
                 }
-                titleSuggestions.forEach { sug ->
-                    Text(sug, color = Blue, fontSize = 14.sp, maxLines = 1,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { title = sug; pickedTitle = sug; pickedPoster = ""; hits = emptyList() }.padding(horizontal = 8.dp, vertical = 6.dp))
-                }
-                // every film TMDB knows (same search as the watchlist), below the ones already logged
-                val seenLower = titleSuggestions.map { it.lowercase() }.toSet()
-                hits.filter { it.title.lowercase() !in seenLower && !it.title.equals(title.trim(), ignoreCase = true) }.take(6).forEach { h ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                        .clickable { title = h.title; pickedTitle = h.title; pickedPoster = h.poster; hits = emptyList() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(30.dp).height(44.dp).clip(RoundedCornerShape(4.dp)).background(Surface2)) {
-                            if (h.poster.isNotBlank()) AsyncImage("https://image.tmdb.org/t/p/w92${h.poster}", h.title,
-                                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(h.title, fontSize = 14.sp, maxLines = 1)
-                            Text(h.release.take(4).ifBlank { "—" }, fontSize = 12.sp, color = Muted)
-                        }
-                    }
-                }
-                OutlinedTextField(date, { date = it }, label = { Text("Date (yyyy-MM-dd)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = { IconButton({ showPicker = true }) { Icon(Icons.Default.DateRange, "Pick date") } })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(ticket, { ticket = it }, label = { Text("Ticket $") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(fee, { fee = it }, label = { Text("Fee $") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Choice("Format", format, formats) { format = it }
-                Choice("Language", language, languages) { language = it }
-                Choice("Theater", theater, theaters) { theater = it }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(screen, { screen = it }, label = { Text("Screen") }, singleLine = true, modifier = Modifier.weight(1f))
-                    Box(Modifier.weight(1f)) {
-                        OutlinedTextField(
-                            if (showtime.isBlank()) "" else prettyTime(showtime), {}, readOnly = true,
-                            label = { Text("Showtime") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                            trailingIcon = { Icon(Icons.Default.Schedule, "Pick time") })
-                        Box(Modifier.matchParentSize().clickable { showTimePicker = true })
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(threeD, { threeD = it }); Text("Watched in 3D")
-                }
-                Choice("A-List", alist, listOf("Yes", "No", "Gift Card", "Voucher")) { alist = it }
-                Choice("Swag / freebies", swag, swagOpts) { swag = it }
-                ConcessionsEditor(concBought, { concBought = it }, concRows)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Rating", color = Muted, fontSize = 14.sp, modifier = Modifier.width(64.dp))
-                    StarRating(rating, size = 30.dp) { rating = it }
-                }
-                OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(amc, { amc = it }); Text("AMC theater (counts toward A-List stats)")
-                }
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete this movie", color = Red) }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (title.isBlank()) return@TextButton
-                runCatching { LocalDate.parse(date) }.getOrNull() ?: return@TextButton
-                val savedConc = if (concBought) concRows.map { it.toItem() }.filter { it.price > 0 } else emptyList()
-                onSave(Movie(
-                    id = initial?.id ?: 0, date = date, title = title.trim(),
-                    ticket = ticket.toDoubleOrNull() ?: 0.0, fee = fee.toDoubleOrNull() ?: 0.0,
-                    format = format, language = language, theater = theater,
-                    screen = screen.toIntOrNull(), showtime = showtime, alist = alist, threeD = threeD,
-                    notes = notes, swag = swag, amc = amc, rating = rating,
-                    concessions = savedConc.sumOf { it.price }, concessionsPay = payLabel(savedConc), concessionItems = encodeConc(savedConc),
-                    posterPath = if (initial != null && initial.title == title.trim()) initial.posterPath else if (pickedTitle == title.trim()) pickedPoster else ""))
-            }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        }
+        Box(Modifier.fillMaxSize().appBackdrop()) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                // header: close, title, Save
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close", tint = Ink) }
+                    Text(if (initial == null) "Log a movie" else "Edit movie", fontFamily = Serif, fontSize = 24.sp,
+                        fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
+                    Button(
+                        onClick = { save() }, enabled = title.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = if (Pal.light) Color.White else Color.Black)
+                    ) { Text("Save", fontWeight = FontWeight.Bold) }
+                }
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // ---- what you watched ----
+                    Section("Movie", Red) {
+                        OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        if (com.alisttracker.BuildConfig.TMDB_TOKEN.isBlank())
+                            Text("Movie search is off in this build: it has no TMDB key. Add TMDB_TOKEN to local.properties and rebuild.",
+                                color = Muted, fontSize = 12.sp)
+                        val titleSuggestions = remember(title, existing) {
+                            val q = title.trim()
+                            if (q.length < 2 || q == initial?.title) emptyList() else existing.map { it.title }.distinct()
+                                .filter { it.contains(q, ignoreCase = true) && !it.equals(q, ignoreCase = true) }
+                                .sortedBy { if (it.startsWith(q, ignoreCase = true)) 0 else 1 }.take(4)
+                        }
+                        titleSuggestions.forEach { sug ->
+                            Text(sug, color = Blue, fontSize = 14.sp, maxLines = 1,
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { title = sug; pickedTitle = sug; pickedPoster = ""; hits = emptyList() }.padding(horizontal = 8.dp, vertical = 6.dp))
+                        }
+                        // every film TMDB knows (same search as the watchlist), below the ones already logged
+                        val seenLower = titleSuggestions.map { it.lowercase() }.toSet()
+                        hits.filter { it.title.lowercase() !in seenLower && !it.title.equals(title.trim(), ignoreCase = true) }.take(6).forEach { h ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .clickable { title = h.title; pickedTitle = h.title; pickedPoster = h.poster; hits = emptyList() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.width(30.dp).height(44.dp).clip(RoundedCornerShape(4.dp)).background(Surface2)) {
+                                    if (h.poster.isNotBlank()) AsyncImage("https://image.tmdb.org/t/p/w92${h.poster}", h.title,
+                                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(h.title, fontSize = 14.sp, maxLines = 1, color = Ink)
+                                    Text(h.release.take(4).ifBlank { "—" }, fontSize = 12.sp, color = Muted)
+                                }
+                            }
+                        }
+                    }
+
+                    // ---- when and where ----
+                    Section("When and where", Blue) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            TapField(Icons.Default.DateRange, "Date", runCatching { prettyDate(date) }.getOrDefault(date), Modifier.weight(1f)) { showPicker = true }
+                            TapField(Icons.Default.Schedule, "Showtime", if (showtime.isBlank()) "Not set" else prettyTime(showtime), Modifier.weight(1f)) { showTimePicker = true }
+                        }
+                        ChipChoice("Theater", theater, theaters, Blue) { theater = it }
+                        OutlinedTextField(screen, { screen = it.filter { c -> c.isDigit() }.take(3) }, label = { Text("Screen number") }, singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth())
+                        SwitchRow("AMC theater (counts toward A-List stats)", amc) { amc = it }
+                    }
+
+                    // ---- how you watched it ----
+                    Section("The screening", Purple) {
+                        ChipChoice("Format", format, formats, Purple) { format = it }
+                        SwitchRow("Watched in 3D", threeD) { threeD = it }
+                        ChipChoice("Language", language, languages, Teal) { language = it }
+                    }
+
+                    // ---- money ----
+                    Section("Tickets and cost", Green) {
+                        Text("A-List", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Yes", "No", "Gift Card", "Voucher").forEach { PickChip(it, alist == it, aListColor(it)) { alist = it } }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(ticket, { ticket = it }, label = { Text("Ticket $") }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
+                            OutlinedTextField(fee, { fee = it }, label = { Text("Fee $") }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
+                        }
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Surface2).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Total value", color = Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            Text(money(money2), color = Ink, fontFamily = Serif, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    // ---- extras ----
+                    Section("Popcorn and extras", Orange) {
+                        ConcessionsEditor(concBought, { concBought = it }, concRows)
+                        ChipChoice("Swag / freebies", swag, swagOpts, Orange, noneLabel = "None") { swag = it }
+                    }
+
+                    // ---- your take ----
+                    Section("Your take", Gold) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Rating", color = Muted, fontSize = 14.sp, modifier = Modifier.width(64.dp))
+                            StarRating(rating, size = 32.dp) { rating = it }
+                        }
+                        OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    }
+
+                    if (onDelete != null) OutlinedButton(
+                        onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, Red.copy(alpha = 0.6f))
+                    ) { Icon(Icons.Default.Delete, null, tint = Red); Spacer(Modifier.width(8.dp)); Text("Delete this movie", color = Red) }
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+    }
+    if (confirmDelete && onDelete != null) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Delete this movie?") },
+        text = { Text("\"${title.trim()}\" will be removed from your log and stats.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete", color = Red) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
     )
 
     if (showTimePicker) {
@@ -894,6 +982,55 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
                 }) { Text("OK") }
             }
         ) { DatePicker(state = st) }
+    }
+}
+
+/** A rounded pill you tap to pick one option. */
+@Composable
+private fun PickChip(label: String, on: Boolean, color: Color = Gold, onClick: () -> Unit) {
+    Text(label, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+        color = if (on) (if (Pal.light) Color.White else Color.Black) else Ink,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) color else Surface2)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp))
+}
+
+/** Options as pills; "+ New" lets you type one that is not in the list yet. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ChipChoice(label: String, value: String, options: List<String>, accent: Color = Gold, noneLabel: String? = null, onChange: (String) -> Unit) {
+    val inList = options.any { it.equals(value, ignoreCase = true) }
+    var adding by remember { mutableStateOf(false) }
+    Text(label, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (noneLabel != null) PickChip(noneLabel, value.isBlank() && !adding, accent) { adding = false; onChange("") }
+        options.forEach { o -> PickChip(o, o.equals(value, ignoreCase = true) && !adding, accent) { adding = false; onChange(o) } }
+        val custom = value.isNotBlank() && !inList
+        PickChip(if (custom) value else "+ New", custom || adding, accent) { adding = true }
+    }
+    if (adding || (value.isNotBlank() && !inList)) OutlinedTextField(
+        if (inList) "" else value, { onChange(it.take(Lists.MAX_LEN)) }, singleLine = true,
+        placeholder = { Text("Type a new one", color = Muted) }, modifier = Modifier.fillMaxWidth())
+}
+
+/** A field that opens a picker when tapped (date, showtime). */
+@Composable
+private fun TapField(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, modifier: Modifier, onClick: () -> Unit) {
+    Row(modifier.clip(RoundedCornerShape(14.dp)).background(Surface2).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = Muted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(label, color = Muted, fontSize = 11.sp)
+            Text(value, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!on) }, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Gold, checkedThumbColor = if (Pal.light) Color.White else Color.Black))
     }
 }
 
