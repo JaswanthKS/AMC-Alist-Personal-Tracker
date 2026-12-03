@@ -84,7 +84,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
     val scope = rememberCoroutineScope()
     val layer = rememberGraphicsLayer()
     var showCard by remember { mutableStateOf(false) }
-    if (showCard) YearCardDialog(year, list, grad.first().toArgb(), grad.last().toArgb()) { showCard = false }
+    if (showCard) YearCardDialog(year, list, Pal.yearCard.first().toArgb(), Pal.yearCard.last().toArgb()) { showCard = false }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val minBody = maxHeight - 64.dp
@@ -98,12 +98,12 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
             var open by remember { mutableStateOf(false) }
             Box {
                 Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)).clickable { open = true }
+                    Modifier.clip(RoundedCornerShape(50)).background(Ink.copy(alpha = 0.10f)).clickable { open = true }
                         .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("$year", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Icon(Icons.Default.KeyboardArrowDown, null, tint = Color.White)
+                    Text("$year", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Icon(Icons.Default.KeyboardArrowDown, null, tint = Ink)
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     years.forEach { y -> DropdownMenuItem(text = { Text("$y") }, onClick = { year = y; open = false }) }
@@ -153,7 +153,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 val sel = mm == month
                 Text(
                     if (mm == 0) "Year" else Month.of(mm).getDisplayName(TextStyle.SHORT, Locale.US),
-                    color = if (sel) Color.White else Color.White.copy(alpha = 0.6f),
+                    color = if (sel) Ink else Ink.copy(alpha = 0.6f),
                     fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.Medium,
                     fontSize = 16.sp,
                     modifier = Modifier.clickable { month = mm }
@@ -162,7 +162,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
         }
 
         Spacer(Modifier.height(24.dp))
-        Text(if (yearMode) "$year in Review" else "A-List Rewind", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+        Text(if (yearMode) "$year in Review" else "A-List Rewind", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
         Text(
             buildAnnotatedString {
                 append("You saw ")
@@ -171,12 +171,12 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(monthName) }
                 append(".")
             },
-            color = Color.White.copy(alpha = 0.92f), fontSize = 26.sp, lineHeight = 34.sp
+            color = Ink.copy(alpha = 0.92f), fontSize = 26.sp, lineHeight = 34.sp
         )
         Spacer(Modifier.height(22.dp))
 
         if (list.isEmpty()) {
-            Text("No movies logged in $monthName $year.", color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
+            Text("No movies logged in $monthName $year.", color = Ink.copy(alpha = 0.7f), fontSize = 15.sp)
         } else if (yearMode) {
             val topFormat = list.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().maxByOrNull { it.value }
             val topTheater = list.filter { it.theater.isNotBlank() }.groupingBy { it.theater }.eachCount().maxByOrNull { it.value }
@@ -230,18 +230,18 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
 @Composable
 private fun StatItem(label: String, value: String) {
     Column {
-        Text(label, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(value, color = Color.White, fontSize = if (value.length > 10) 18.sp else 26.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = Ink.copy(alpha = 0.75f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(value, color = Ink, fontSize = if (value.length > 10) 18.sp else 26.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
 @Composable
 private fun PosterCell(m: Movie, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onClick),
+        modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Ink.copy(alpha = 0.08f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(m.title, color = Color.White.copy(alpha = 0.8f), fontSize = 9.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp))
+        Text(m.title, color = Ink.copy(alpha = 0.8f), fontSize = 9.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp))
         if (m.posterPath.isNotBlank() && m.posterPath != "-") {
             AsyncImage("https://image.tmdb.org/t/p/w185${m.posterPath}", m.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }

@@ -69,8 +69,11 @@ object Pal {
     /** Page background, top to bottom. */
     val gradient: List<Color> get() = backgroundOf(mode)
 
-    /** Colors for the Rewind tab, which is always a colorful page with white text. */
-    val rewind: List<Color> get() = when (mode) {
+    /** Rewind follows the look: the same page colors as every other tab. */
+    val rewind: List<Color> get() = gradient.let { listOf(it.first(), it.last()) }
+
+    /** Year card and share images are always drawn dark with white text, whatever the look. */
+    val yearCard: List<Color> get() = when (mode) {
         Mode.Sky -> if (sky.dark) listOf(sky.stops.first(), sky.stops.last())
             else listOf(lerp(sky.accent, Color.Black, 0.10f), lerp(sky.accent, Color.Black, 0.55f))
         Mode.Dark -> listOf(Color(0xFF2B2F4A), Color(0xFF14172A))
@@ -79,7 +82,7 @@ object Pal {
     }
 
     fun backgroundOf(m: Mode): List<Color> = when (m) {
-        Mode.Dark -> listOf(Color(0xFF161622), Color(0xFF0B0B12))
+        Mode.Dark -> listOf(Color(0xFF2A2C3B), Color(0xFF1D1E2A))
         Mode.Black -> listOf(Color.Black, Color.Black)
         Mode.Light -> listOf(Color.White, Color(0xFFF3F3F8))
         Mode.Sky -> sky.stops
@@ -89,12 +92,12 @@ object Pal {
         Mode.Black -> Color(0xFF0E0E12)
         Mode.Light -> Color.White
         Mode.Sky -> if (sky.dark) lerp(sky.stops.last(), Color.White, 0.10f) else Color.White
-        else -> Color(0xFF14141F)
+        Mode.Dark -> Color(0xFF282A39)
     }
 }
 
 internal val Bg: Color get() = when (Pal.mode) {
-    Mode.Dark -> Color(0xFF0B0B12)
+    Mode.Dark -> Color(0xFF1D1E2A)
     Mode.Black -> Color.Black
     Mode.Light -> Color(0xFFF3F3F8)
     Mode.Sky -> if (Pal.sky.dark) Pal.sky.stops.last() else Pal.sky.stops[1]
@@ -104,20 +107,20 @@ internal val Surface2: Color get() = when (Pal.mode) {
     Mode.Black -> Color(0xFF1A1A20)
     Mode.Light -> Color(0xFFE9E9F1)
     Mode.Sky -> if (Pal.sky.dark) lerp(Surface1, Color.White, 0.09f) else lerp(Color.White, Pal.sky.stops[1], 0.28f)
-    else -> Color(0xFF1E1E2D)
+    else -> Color(0xFF353849)
 }
 /** Thin outline for cards, instead of heavy color. */
 internal val Hair: Color get() = when (Pal.mode) {
     Mode.Black -> Color(0xFF26262E)
     Mode.Light -> Color(0xFFDADAE5)
     Mode.Sky -> if (Pal.sky.dark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
-    else -> Color(0xFF2A2A3C)
+    else -> Color(0xFF3E4154)
 }
 internal val Muted: Color get() = when {
     Pal.mode == Mode.Sky && Pal.light -> Color(0xFF4A5170)
     Pal.mode == Mode.Sky -> lerp(Color.White, Bg, 0.22f)
     Pal.light -> Color(0xFF5F6177)
-    else -> Color(0xFF8B8DA0)
+    else -> Color(0xFF9B9EB3)
 }
 /** Main text color. */
 internal val Ink: Color get() = when {
