@@ -156,7 +156,7 @@ private fun AppContent(vm: MainVM) {
             }
         }
         val view = androidx.compose.ui.platform.LocalView.current
-        val darkIcons = Pal.light && detailId == null && (tab != 2 || showSettings)
+        val darkIcons = Pal.light && detailId == null
         SideEffect {
             (view.context as? android.app.Activity)?.window?.let { w ->
                 androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
