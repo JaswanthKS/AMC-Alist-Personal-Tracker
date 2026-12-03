@@ -42,7 +42,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,29 +65,33 @@ import java.util.Locale
 
 // ---------- palette ----------
 internal val Bg = Color(0xFF0B0B12)
-internal val Surface1 = Color(0xFF161622)
-internal val Surface2 = Color(0xFF1F1F2E)
+internal val Surface1 = Color(0xFF14141F)
+internal val Surface2 = Color(0xFF1E1E2D)
+/** Thin outline for cards, instead of heavy color. */
+internal val Hair = Color(0xFF2A2A3C)
+/** Headings and big numbers: a serif gives the app a cinema-program feel. */
+internal val Serif = FontFamily.Serif
 internal val Red = Color(0xFFFF3B4E)
-internal val Gold = Color(0xFFFFC857)
+internal val Gold = Color(0xFFE6B85C)
 internal val Teal = Color(0xFF2EC4B6)
 internal val Purple = Color(0xFF9B7BFF)
 internal val Blue = Color(0xFF4D9DE0)
 internal val Orange = Color(0xFFFF8A3D)
 internal val Green = Color(0xFF3DDC84)
-internal val Muted = Color(0xFF9A9CB0)
+internal val Muted = Color(0xFF8B8DA0)
 internal val Color3D = Color(0xFFE879F9)
 
 internal val money = { v: Double -> String.format(Locale.US, "$%,.2f", v) }
 
 internal fun formatColor(f: String): Color = when {
-    f.equals("IMAX 70mm", true) -> Color(0xFF22D3EE)
+    f.equals("IMAX 70mm", true) -> Color(0xFF5FC9DC)
     f.contains("70mm") -> Gold
-    f.contains("IMAX") -> Blue
-    f.contains("Dolby") -> Purple
-    f.contains("Prime") -> Teal
-    f.contains("XL") -> Orange
-    f.contains("4DX") -> Green
-    else -> Color(0xFFFF6B7A)
+    f.contains("IMAX") -> Color(0xFF6FA8E8)
+    f.contains("Dolby") -> Color(0xFFA48AEE)
+    f.contains("Prime") -> Color(0xFF4DBFB0)
+    f.contains("XL") -> Color(0xFFE89B5C)
+    f.contains("4DX") -> Color(0xFF6FCB8E)
+    else -> Color(0xFF9EA0B4)
 }
 
 internal fun aListColor(a: String): Color = when (a) {
@@ -257,7 +264,7 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+                Text(title, fontFamily = Serif, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
                 val account by vm.user.collectAsState()
                 Box(Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onSettings)) {
                     ProfileAvatar(account?.photoUrl?.toString(), account?.displayName?.firstOrNull() ?: account?.email?.firstOrNull() ?: '?', 38.dp)
@@ -315,8 +322,8 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
 @Composable
 fun Chip(text: String, color: Color) {
     Text(
-        text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = color,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 3.dp))
+        text, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = color,
+        modifier = Modifier.border(1.dp, color.copy(alpha = 0.75f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
 }
 
 @Composable
@@ -326,10 +333,11 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, onClick: () -> Unit) {
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Surface1),
+        border = BorderStroke(0.5.dp, Hair),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(Modifier.background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.22f), Surface1, Surface1))).height(IntrinsicSize.Min)) {
-            Box(Modifier.width(6.dp).fillMaxHeight().background(accent))
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Box(Modifier.width(3.dp).fillMaxHeight().background(accent))
             Box(Modifier.width(72.dp).fillMaxHeight().heightIn(min = 108.dp).background(accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Theaters, null, tint = accent.copy(alpha = 0.7f))
                 if (m.posterPath.isNotBlank() && m.posterPath != "-") {
@@ -341,7 +349,7 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, onClick: () -> Unit) {
                 }
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp)) {
-                Text(m.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White, maxLines = 2)
+                Text(m.title, fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Color.White, maxLines = 2)
                 Spacer(Modifier.height(2.dp))
                 val whenLine = listOfNotNull(prettyDate(m.date), m.showtime.ifBlank { null }?.let { prettyTime(it) }).joinToString(" · ")
                 Text(whenLine, fontSize = 13.sp, color = Color(0xFFD7D8E6))
@@ -368,18 +376,18 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, onClick: () -> Unit) {
 }
 
 @Composable
-fun Gauge(progress: Float, top: String, bottom: String, gaugeSize: Dp = 124.dp) {
+fun Gauge(progress: Float, top: String, bottom: String, gaugeSize: Dp = 124.dp, color: Color = Color.White) {
     Box(Modifier.size(gaugeSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 14.dp.toPx()
             val arc = Size(size.width - stroke, size.height - stroke)
             val tl = Offset(stroke / 2, stroke / 2)
-            drawArc(Color.White.copy(alpha = 0.22f), 135f, 270f, false, topLeft = tl, size = arc, style = Stroke(stroke, cap = StrokeCap.Round))
-            drawArc(Color.White, 135f, 270f * progress.coerceIn(0f, 1f), false, topLeft = tl, size = arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(color.copy(alpha = 0.22f), 135f, 270f, false, topLeft = tl, size = arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(color, 135f, 270f * progress.coerceIn(0f, 1f), false, topLeft = tl, size = arc, style = Stroke(stroke, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(top, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            Text(bottom, fontSize = 11.sp, color = Color.White.copy(alpha = 0.8f))
+            Text(top, fontFamily = Serif, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = color)
+            Text(bottom, fontSize = 11.sp, color = color.copy(alpha = 0.8f))
         }
     }
 }
@@ -409,22 +417,23 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         }
     }
     Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Your A-List", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        Text("Your A-List", fontFamily = Serif, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
 
         // Hero card with gauge
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFFF3B4E), Color(0xFFB4236F), Color(0xFF5B2A9E))))
+                .background(Surface1)
+                .border(0.5.dp, Hair, RoundedCornerShape(26.dp))
                 .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("TOTAL SAVED", fontSize = 12.sp, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
-                Text(money(s.savings), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text("TOTAL SAVED", fontSize = 12.sp, letterSpacing = 1.5.sp, color = Gold, fontWeight = FontWeight.Medium)
+                Text(money(s.savings), fontFamily = Serif, fontSize = 36.sp, fontWeight = FontWeight.SemiBold, color = Gold)
                 Spacer(Modifier.height(4.dp))
-                Text("${money(s.aListValue)} of tickets for ${money(s.subsPaid)} in membership", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
+                Text("${money(s.aListValue)} of tickets for ${money(s.subsPaid)} in membership", fontSize = 13.sp, color = Muted)
             }
-            Gauge(savedPct, String.format(Locale.US, "%.1f×", multiple), "return")
+            Gauge(savedPct, String.format(Locale.US, "%.1f×", multiple), "return", color = Gold)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -580,23 +589,24 @@ private fun Anchor(key: String, anchors: MutableMap<String, Int>, content: @Comp
 fun Tile(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.30f), Surface1)))
+            .background(Surface1)
+            .border(0.5.dp, Hair, RoundedCornerShape(20.dp))
             .padding(14.dp)
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
         Spacer(Modifier.height(8.dp))
-        Text(value, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+        Text(value, fontFamily = Serif, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
         Text(label, fontSize = 12.sp, color = Muted)
     }
 }
 
 @Composable
 fun Section(title: String, accent: Color, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface1).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface1).border(0.5.dp, Hair, RoundedCornerShape(20.dp)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(4.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(accent))
+            Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = 0.9f)))
             Spacer(Modifier.width(8.dp))
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+            Text(title, fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Color.White)
         }
         Spacer(Modifier.height(10.dp))
         content()
