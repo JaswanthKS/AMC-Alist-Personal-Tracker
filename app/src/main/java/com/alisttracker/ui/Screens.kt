@@ -339,7 +339,7 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
                                 TAG_LANGUAGE -> { val l = m.language.ifBlank { "English" }; fLang = if (fLang == l) null else l }
                             }
                         }
-                    }) { onClick(m) } } }
+                    }) { onClick(m) } }
             }
         }
     }
