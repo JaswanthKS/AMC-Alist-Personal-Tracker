@@ -251,6 +251,11 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
     var fRating by remember { mutableStateOf<Int?>(null) }   // null = any, 0 = unrated, 1..5 = exactly that many stars
     var fLang by remember { mutableStateOf<String?>(null) }
     var fAlist by remember { mutableStateOf<String?>(null) }   // Yes / Gift Card / Voucher / No
+    var fRewatch by remember { mutableStateOf(false) }   // only repeat visits (2nd watch onward), never the first
+    val listScope = rememberCoroutineScope()
+    fun clearFilters() { fFormat = null; fYear = null; f3d = false; fRating = null; fLang = null; fAlist = null; fRewatch = false }
+    // Tapping a tag on a movie card filters the log by it; tapping the same tag again clears it.
+    fun tagFilter(apply: () -> Unit) { apply(); listScope.launch { listState.scrollToItem(0) } }
     var showFilters by remember { mutableStateOf(false) }
     val amcCount = movies.count { it.amc }
     val scoped = remember(movies, scope) { movies.filter { it.amc == (scope == 0) } }
@@ -260,12 +265,13 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
     val formatChoices = remember(sorted) { sorted.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
     val langChoices = remember(sorted) { sorted.groupingBy { it.language.ifBlank { "English" } }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
     val yearChoices = remember(sorted) { sorted.map { it.date.take(4) }.distinct().sortedDescending() }
-    val filterCount = listOfNotNull(fFormat, fYear, fRating, fLang, fAlist).size + (if (f3d) 1 else 0)
+    val filterCount = listOfNotNull(fFormat, fYear, fRating, fLang, fAlist).size + (if (f3d) 1 else 0) + (if (fRewatch) 1 else 0)
     val filtersOn = filterCount > 0
     val list = sorted.filter {
         (fFormat == null || it.format.ifBlank { "Standard" } == fFormat) && (fYear == null || it.date.startsWith(fYear!!)) &&
         (!f3d || it.threeD) && (fRating == null || it.rating == fRating) &&
-        (fLang == null || it.language.ifBlank { "English" } == fLang) && (fAlist == null || it.alist == fAlist)
+        (fLang == null || it.language.ifBlank { "English" } == fLang) && (fAlist == null || it.alist == fAlist) &&
+        (!fRewatch || it.id in repeatIds)
     }.filter {
         query.isBlank() || (it.threeD && query.trim().equals("3d", true)) || it.title.contains(query, true) || it.theater.contains(query, true) ||
             (if (exactFormat != null) it.format.equals(exactFormat, true) else it.format.contains(query, true))
@@ -306,13 +312,13 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterTag(if (filtersOn) "Filters · $filterCount  ▾" else "Filters  ▾", filtersOn) { showFilters = true }
                 if (filtersOn) Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Red,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { fFormat = null; fYear = null; f3d = false; fRating = null; fLang = null; fAlist = null }.padding(horizontal = 8.dp, vertical = 6.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { clearFilters() }.padding(horizontal = 8.dp, vertical = 6.dp))
             }
             if (filtersOn || query.isNotBlank()) Text("${list.size} of ${sorted.size} shown", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
             }
         }
-        if (showFilters) FiltersDialog(fRating, yearChoices, fYear, formatChoices, fFormat, f3d, langChoices, fLang, fAlist,
-            { fRating = it }, { fYear = it }, { fFormat = it }, { f3d = it }, { fLang = it }, { fAlist = it }, { fFormat = null; fYear = null; f3d = false; fRating = null; fLang = null; fAlist = null }, { showFilters = false })
+        if (showFilters) FiltersDialog(fRating, yearChoices, fYear, formatChoices, fFormat, f3d, langChoices, fLang, fAlist, fRewatch,
+            { fRating = it }, { fYear = it }, { fFormat = it }, { f3d = it }, { fLang = it }, { fAlist = it }, { fRewatch = it }, { clearFilters() }, { showFilters = false })
         if (scope == 2) WatchlistPane(watch, vm, onLogWatch) else
         LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             grouped.forEach { (month, items) ->
@@ -323,21 +329,39 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
                         Text("${items.size} movie${if (items.size == 1) "" else "s"}", fontSize = 12.sp, color = Muted)
                     }
                 }
-                items(items, key = { it.id }) { m -> MovieRow(m, m.id in repeatIds) { onClick(m) } }
+                items(items, key = { it.id }) { m -> MovieRow(m, m.id in repeatIds,
+                    onTag = { tag ->
+                        tagFilter {
+                            when (tag) {
+                                TAG_REWATCH -> fRewatch = !fRewatch
+                                TAG_3D -> f3d = !f3d
+                                TAG_FORMAT -> { val f = m.format.ifBlank { "Standard" }; fFormat = if (fFormat == f) null else f }
+                                TAG_LANGUAGE -> { val l = m.language.ifBlank { "English" }; fLang = if (fLang == l) null else l }
+                            }
+                        }
+                    }) { onClick(m) } } }
             }
         }
     }
 }
 
 @Composable
-fun Chip(text: String, color: Color) {
+fun Chip(text: String, color: Color, onClick: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(6.dp)
     Text(
         text, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = color,
-        modifier = Modifier.border(1.dp, color.copy(alpha = 0.75f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
+        modifier = Modifier.clip(shape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .border(1.dp, color.copy(alpha = 0.75f), shape).padding(horizontal = 7.dp, vertical = 2.dp))
 }
 
+const val TAG_FORMAT = "format"
+const val TAG_3D = "3d"
+const val TAG_REWATCH = "rewatch"
+const val TAG_LANGUAGE = "language"
+
+/** [onTag] makes the tags tappable (used by the Log to filter by format, 3D, rewatch or language). */
 @Composable
-fun MovieRow(m: Movie, rewatch: Boolean = false, onClick: () -> Unit) {
+fun MovieRow(m: Movie, rewatch: Boolean = false, onTag: ((String) -> Unit)? = null, onClick: () -> Unit) {
     val accent = formatColor(m.format)
     Card(
         onClick = onClick,
@@ -367,10 +391,10 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, onClick: () -> Unit) {
                 if (where.isNotBlank()) Text(where, fontSize = 12.sp, color = Muted)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip(m.format.ifBlank { "Standard" }, accent)
-                    if (m.threeD) Chip("3D", Color3D)
-                    if (rewatch) Chip("Rewatch", Gold)
-                    if (m.language.isNotBlank() && m.language != "English") Chip(m.language, Orange)
+                    Chip(m.format.ifBlank { "Standard" }, accent, onTag?.let { tap -> { tap(TAG_FORMAT) } })
+                    if (m.threeD) Chip("3D", Color3D, onTag?.let { tap -> { tap(TAG_3D) } })
+                    if (rewatch) Chip("Rewatch", Gold, onTag?.let { tap -> { tap(TAG_REWATCH) } })
+                    if (m.language.isNotBlank() && m.language != "English") Chip(m.language, Orange, onTag?.let { tap -> { tap(TAG_LANGUAGE) } })
                 }
             }
             Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 8.dp).drawBehind {
@@ -1129,8 +1153,8 @@ private fun FilterDropdown(label: String, value: String, options: List<String>, 
 @Composable
 private fun FiltersDialog(
     ratingNow: Int?, years: List<String>, yearNow: String?, formats: List<String>, formatNow: String?, threeD: Boolean,
-    langs: List<String>, langNow: String?, alistNow: String?,
-    onRating: (Int?) -> Unit, onYear: (String?) -> Unit, onFormat: (String?) -> Unit, on3D: (Boolean) -> Unit, onLang: (String?) -> Unit, onAlist: (String?) -> Unit, onClear: () -> Unit, onDone: () -> Unit
+    langs: List<String>, langNow: String?, alistNow: String?, rewatchOnly: Boolean,
+    onRating: (Int?) -> Unit, onYear: (String?) -> Unit, onFormat: (String?) -> Unit, on3D: (Boolean) -> Unit, onLang: (String?) -> Unit, onAlist: (String?) -> Unit, onRewatch: (Boolean) -> Unit, onClear: () -> Unit, onDone: () -> Unit
 ) {
     val ratingOpts = listOf("Any rating", "0 · Unrated", "1 ★", "2 ★★", "3 ★★★", "4 ★★★★", "5 ★★★★★")
     val yearOpts = listOf("All years") + years
@@ -1149,6 +1173,7 @@ private fun FiltersDialog(
                 FilterDropdown("Language", langNow ?: langOpts[0], langOpts) { onLang(if (it == 0) null else langs[it - 1]) }
                 FilterDropdown("Ticket", alistNow?.let { alistOpts[alistValues.indexOf(it) + 1] } ?: alistOpts[0], alistOpts) { onAlist(if (it == 0) null else alistValues[it - 1]) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(threeD, on3D); Text("Watched in 3D") }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(rewatchOnly, onRewatch); Text("Rewatches only (2nd visit on)") }
             }
         },
         confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
