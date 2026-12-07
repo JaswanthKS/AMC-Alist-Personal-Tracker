@@ -2,7 +2,29 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
-## [1.2.0] - Unreleased
+## [1.3.0] - Unreleased
+
+### Added
+- **Wallpaper colors** (Settings → Theme, Android 12 and later): Material You colours from your phone's wallpaper on the Dark, Black and Light looks.
+- Last-7-days card on the Log: A-List movies used of the weekly limit, and whether this month has paid for itself.
+
+### Changed
+- Material 3 Expressive redesign. New cinema-red tonal palette for Dark, Black and Light; bold sans headings.
+- Floating toolbar: the chosen tab stretches with its name, with a square + button beside it on the Log.
+- Log: connected AMC / Other / Watchlist buttons, a round search bar with a filter button, and visits as ticket stubs in grouped cards. Tags stay tappable to filter.
+- Stats: member-since line and share, pill tabs, a Total saved card with a wavy return ring, Movies seen / Per $1 / Top format / Best streak tiles, a month card with a Paid off badge and wavy bar, and top formats. The money tiles moved to the Money page.
+- Rewind: previous / next arrows with Month / Year, a headline card with a fan of posters, Share recap and Year card buttons, shaped stat tiles, highlights (top rated, busiest day or month, favorite format) and every poster below.
+- Log a visit is a bottom sheet: movie field with poster, date and showtime, theater and screen, format chips with 3D, A-List / Paid / Gift card / Voucher, ticket and fee with "You saved", big rating stars, then language, popcorn and extras, swag and notes, with Save pinned at the bottom.
+- Movie page: the backdrop across the top with the title on it, tags, your rating, When / Where / Ticket rows, a savings card and notes, then the synopsis, cast and other details as before.
+- Settings: profile card, the look (Dark / Black / Light / Sky, wallpaper colors and skies) on the main page, and rows with shaped icons.
+
+## [1.2.1] - Unreleased
+
+### Added
+- Tap a tag on a Log card (format, 3D, Rewatch or language) to show only those visits; tap it again to clear. Rewatch shows only the second visit onward, never the first.
+- "Rewatches only" in Filters.
+
+## [1.2.0] - 2026-12-03
 
 ### Added
 - Four looks: **Dark**, **Black**, **Light** and **Sky**. Sky offers the ten skies from Budget Tracker, from Sunrise to the Edge of light, with star fields on the night skies.

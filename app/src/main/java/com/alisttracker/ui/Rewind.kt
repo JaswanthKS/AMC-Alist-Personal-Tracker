@@ -12,7 +12,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,9 +26,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -82,163 +91,226 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
     val theaters = list.map { it.theater }.filter { it.isNotBlank() }.distinct().size
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val layer = rememberGraphicsLayer()
+    var lastMonth by remember { mutableIntStateOf(last.monthValue) }
+    val yearList = remember(movies, year) {
+        movies.filter { it.amc && it.date.startsWith(String.format(Locale.US, "%04d", year)) }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }))
+    }
     var showCard by remember { mutableStateOf(false) }
-    if (showCard) YearCardDialog(year, list, Pal.yearCard.first().toArgb(), Pal.yearCard.last().toArgb()) { showCard = false }
+    if (showCard) YearCardDialog(year, yearList, Pal.yearCard.first().toArgb(), Pal.yearCard.last().toArgb()) { showCard = false }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-    val minBody = maxHeight - 64.dp
+    // back or forward one month (or one year), never past this month
+    val now = java.time.YearMonth.from(last)
+    val firstYear = years.minOrNull() ?: last.year
+    val canNext = if (yearMode) year < last.year else java.time.YearMonth.of(year, month) < now
+    val canPrev = if (yearMode) year > firstYear else java.time.YearMonth.of(year, month) > java.time.YearMonth.of(firstYear, 1)
+    fun step(by: Long) {
+        if (yearMode) year = (year + by.toInt()).coerceIn(firstYear, last.year)
+        else {
+            val ym = java.time.YearMonth.of(year, month).plusMonths(by).let { if (it > now) now else it }
+            year = ym.year; month = ym.monthValue; lastMonth = month
+        }
+    }
+
+    // the shared picture is the headline card plus everything under the buttons, recorded as two layers
+    val layerTop = rememberGraphicsLayer()
+    val layerRest = rememberGraphicsLayer()
+    fun shareRecap() {
+        scope.launch {
+            val top = layerTop.toImageBitmap().asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            val rest = layerRest.toImageBitmap().asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            val gap = (12 * ctx.resources.displayMetrics.density).toInt()
+            val out = android.graphics.Bitmap.createBitmap(maxOf(top.width, rest.width), top.height + gap + rest.height, android.graphics.Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(out).apply {
+                drawColor(grad.last().toArgb())
+                drawBitmap(top, 0f, 0f, null)
+                drawBitmap(rest, 0f, (top.height + gap).toFloat(), null)
+            }
+            val file = withContext(Dispatchers.IO) {
+                val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
+                File(dir, "rewind_${year}_${month}.png").also { f ->
+                    f.outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                }
+            }
+            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            ctx.startActivity(Intent.createChooser(send, "Share rewind"))
+        }
+    }
+
     Column(
         Modifier.fillMaxSize()
             .background(grad.last())
             .verticalScroll(rememberScrollState())
     ) {
-        // year picker + share
-        Row(Modifier.fillMaxWidth().background(grad.first()).padding(top = 12.dp, start = 16.dp, end = 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            var open by remember { mutableStateOf(false) }
-            Box {
-                Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(Ink.copy(alpha = 0.10f)).clickable { open = true }
-                        .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("$year", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Icon(Icons.Default.KeyboardArrowDown, null, tint = Ink)
-                }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    years.forEach { y -> DropdownMenuItem(text = { Text("$y") }, onClick = { year = y; open = false }) }
-                }
+        // title and share
+        Row(Modifier.fillMaxWidth().background(grad.first()).padding(top = 12.dp, start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            PageTitle("Rewind", Modifier.weight(1f))
+            Box(Modifier.size(44.dp).clip(CircleShape).background(Surface2).clickable { shareRecap() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Share, "Share recap", tint = Muted, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(10.dp))
-            if (yearMode && list.isNotEmpty()) {
+        }
+        // which month (or year): arrows either side, and Month / Year
+        Row(Modifier.fillMaxWidth().background(grad.first()).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            StepButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, if (yearMode) "Previous year" else "Previous month", canPrev) { step(-1) }
+            Text(
+                if (yearMode) "$year" else Month.of(month).getDisplayName(TextStyle.SHORT, Locale.US) + " $year",
+                color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)
+            )
+            StepButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, if (yearMode) "Next year" else "Next month", canNext) { step(1) }
+            Spacer(Modifier.width(8.dp))
+            ConnectedButtonGroup(
+                listOf("Month", "Year"), if (yearMode) 1 else 0,
+                { i -> if (i == 1) { if (month != 0) lastMonth = month; month = 0 } else { month = lastMonth } },
+                Modifier.width(150.dp), height = 40.dp, fontSize = 13
+            )
+        }
+
+        // headline card: how many movies, and a fan of their posters (part of the shared picture)
+        Column(
+            Modifier.fillMaxWidth()
+                .drawWithContent { layerTop.record { this@drawWithContent.drawContent() }; drawLayer(layerTop) }
+                .background(grad.last())
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp)
+        ) {
+            val heroInk = T.onPrimaryContainer
+            HeroCard(padding = PaddingValues(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 22.dp)) {
+                Text(if (yearMode) "Your year at the movies" else "Your month at the movies", color = heroInk.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(monthName, color = heroInk, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp, lineHeight = 48.sp)
                 Text(
-                    "Year card", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF4DB3FF).copy(alpha = 0.9f))
-                        .clickable { showCard = true }.padding(horizontal = 16.dp, vertical = 10.dp)
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("${list.size} movie${if (list.size == 1) "" else "s"}") }
+                        if (minutes > 0) append(" · ${String.format(Locale.US, "%.1f", minutes / 60.0)} hours in the dark")
+                    },
+                    color = heroInk, fontSize = 16.sp
                 )
-                Spacer(Modifier.width(10.dp))
-            }
-            IconButton(
-                onClick = {
-                    scope.launch {
-                        val bmp = layer.toImageBitmap().asAndroidBitmap()
-                        val file = withContext(Dispatchers.IO) {
-                            val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
-                            File(dir, "rewind_${year}_${month}.png").also { f ->
-                                f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                val fan = list.filter { it.posterPath.isNotBlank() && it.posterPath != "-" }.let { if (yearMode) it.sortedByDescending { m -> m.rating } else it }.take(5)
+                if (fan.isNotEmpty()) {
+                    Spacer(Modifier.height(18.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        val mid = (fan.size - 1) / 2f
+                        fan.forEachIndexed { i, m ->
+                            val step = i - mid
+                            Box(
+                                Modifier.offset(x = (-10 * step).dp, y = (kotlin.math.abs(step) * 4).dp)
+                                    .zIndex(10f - kotlin.math.abs(step)).rotate(step * 5f)
+                                    .width(60.dp).height(90.dp).shadow(6.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(Surface2)
+                                    .clickable { onOpen(m) }
+                            ) {
+                                AsyncImage("https://image.tmdb.org/t/p/w185${m.posterPath}", m.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             }
                         }
-                        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "image/png"
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        ctx.startActivity(Intent.createChooser(send, "Share rewind"))
                     }
-                },
-                modifier = Modifier.clip(CircleShape).background(Color(0xFF4DB3FF).copy(alpha = 0.9f))
-            ) { Icon(Icons.Default.Share, "Share", tint = Color.White) }
+                }
+            }
         }
 
-        // everything below is what gets captured as the shared image
+        // share and the year card (left out of the shared picture)
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { shareRecap() }, modifier = Modifier.weight(1f).height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary)
+            ) { Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Share recap", fontWeight = FontWeight.Bold) }
+            Button(
+                onClick = { showCard = true }, enabled = yearList.isNotEmpty(), modifier = Modifier.weight(1f).height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = T.secondaryContainer, contentColor = T.onSecondaryContainer)
+            ) { Icon(Icons.Default.GridView, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Year card", fontWeight = FontWeight.Bold) }
+        }
+
+        // tiles, highlights and every poster (part of the shared picture)
         Column(
-            Modifier.fillMaxWidth().heightIn(min = minBody)
-                .drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }
-                .background(Brush.verticalGradient(grad))
-                .padding(horizontal = 16.dp, vertical = 16.dp)
+            Modifier.fillMaxWidth()
+                .drawWithContent { layerRest.record { this@drawWithContent.drawContent() }; drawLayer(layerRest) }
+                .background(grad.last())
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            for (mm in 0..12) {
-                val sel = mm == month
-                Text(
-                    if (mm == 0) "Year" else Month.of(mm).getDisplayName(TextStyle.SHORT, Locale.US),
-                    color = if (sel) Ink else Ink.copy(alpha = 0.6f),
-                    fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.Medium,
-                    fontSize = 16.sp,
-                    modifier = Modifier.clickable { month = mm }
+            if (list.isEmpty()) {
+                Text("No movies logged in $monthName${if (yearMode) "" else " $year"}.", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(4.dp))
+            } else {
+                val imax = tagColors(formatColorBase("IMAX"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RewindTile(Icons.Default.Savings, CookieShape, T.tertiaryContainer, T.onTertiaryContainer, money(savings), "Saved", Modifier.weight(1f))
+                    RewindTile(Icons.Default.ConfirmationNumber, CloverShape, T.secondaryContainer, T.onSecondaryContainer, money(perMovie), "Per movie", Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RewindTile(Icons.Default.AutoAwesome, SunnyShape, imax.first, imax.second, "$plf of ${list.size}", "Premium formats", Modifier.weight(1f))
+                    RewindTile(Icons.Default.Place, SquircleShape, T.primaryContainer, T.onPrimaryContainer, "$theaters", "Theaters", Modifier.weight(1f))
+                }
+
+                // highlights
+                val top = list.filter { it.rating > 0 }.maxWithOrNull(compareBy<Movie>({ it.rating }, { it.date }))
+                val busyDay = list.groupBy { it.date }.maxByOrNull { it.value.size }?.takeIf { it.value.size >= 2 }
+                val busyMonth = list.groupingBy { it.date.substring(5, 7).toIntOrNull() ?: 0 }.eachCount().maxByOrNull { it.value }
+                val topFormat = list.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().maxByOrNull { it.value }
+                val topTheater = list.filter { it.theater.isNotBlank() }.groupingBy { it.theater }.eachCount().maxByOrNull { it.value }
+                val rows = listOfNotNull(
+                    top?.let { Triple(Icons.Default.EmojiEvents, "Top rated", it.title) },
+                    if (!yearMode) busyDay?.let { Triple(Icons.Default.Event, "Busiest day", "${prettyDate(it.key)} · ${it.value.size} movies") } else null,
+                    if (yearMode) busyMonth?.let { Triple(Icons.Default.CalendarMonth, "Busiest month", Month.of(it.key.coerceIn(1, 12)).getDisplayName(TextStyle.FULL, Locale.US) + " · ${it.value}") } else null,
+                    topFormat?.let { Triple(Icons.Default.Theaters, "Favorite format", "${it.key} · ${it.value}") },
+                    if (yearMode) topTheater?.let { Triple(Icons.Default.Place, "Top theater", it.key) } else null,
+                    if (minutes > 0) Triple(Icons.Default.Schedule, "Time watched", hours) else null,
                 )
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-        Text(if (yearMode) "$year in Review" else "A-List Rewind", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-        Text(
-            buildAnnotatedString {
-                append("You saw ")
-                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, fontSize = 40.sp)) { append("${list.size}") }
-                append(if (yearMode) "\nmovies in " else "\nmovies in ")
-                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(monthName) }
-                append(".")
-            },
-            color = Ink.copy(alpha = 0.92f), fontSize = 26.sp, lineHeight = 34.sp
-        )
-        Spacer(Modifier.height(22.dp))
-
-        if (list.isEmpty()) {
-            Text("No movies logged in $monthName $year.", color = Ink.copy(alpha = 0.7f), fontSize = 15.sp)
-        } else if (yearMode) {
-            val topFormat = list.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().maxByOrNull { it.value }
-            val topTheater = list.filter { it.theater.isNotBlank() }.groupingBy { it.theater }.eachCount().maxByOrNull { it.value }
-            val busiest = list.groupingBy { it.date.substring(5, 7).toIntOrNull() ?: 0 }.eachCount().maxByOrNull { it.value }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    StatItem("Total Savings", money(savings))
-                    StatItem("Hours Watched", hours)
-                    StatItem("PLF Movies", "$plf")
-                    StatItem("Favorite Format", topFormat?.key ?: "-")
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    StatItem("Cost per Movie", money(perMovie))
-                    StatItem("Theaters Visited", "$theaters")
-                    StatItem("Busiest Month", busiest?.let { Month.of(it.key.coerceIn(1, 12)).getDisplayName(TextStyle.FULL, Locale.US) + " (${it.value})" } ?: "-")
-                    StatItem("Top Theater", topTheater?.key ?: "-")
-                }
-            }
-            Spacer(Modifier.height(22.dp))
-            list.chunked(5).forEach { row ->
-                Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { m -> PosterCell(m, Modifier.weight(1f)) { onOpen(m) } }
-                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    StatItem("Total Savings", money(savings))
-                    StatItem("Cost per Movie", money(perMovie))
-                    StatItem("Hours Watched", hours)
-                    StatItem("PLF Movies", "$plf")
-                    StatItem("Theaters Visited", "$theaters")
-                }
-                Column(Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    list.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { m -> PosterCell(m, Modifier.weight(1f)) { onOpen(m) } }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    rows.forEachIndexed { i, (icon, label, value) ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(segmentShape(i, rows.size)).background(Surface1).padding(horizontal = 16.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(icon, null, tint = T.primary, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text(value, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.End,
+                                modifier = Modifier.padding(start = 12.dp).weight(1.4f, fill = false))
                         }
                     }
                 }
+
+                // every poster of the month (or year); tap one to open it
+                Text("All ${list.size} movie${if (list.size == 1) "" else "s"}", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+                val perRow = if (yearMode) 5 else 4
+                list.chunked(perRow).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { m -> PosterCell(m, Modifier.weight(1f)) { onOpen(m) } }
+                        repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
             }
-        }
         }
         Spacer(Modifier.height(110.dp))
     }
+}
+
+/** One Rewind number on a tonal shape. */
+@Composable
+private fun RewindTile(icon: ImageVector, shape: Shape, fill: Color, ink: Color, value: String, label: String, modifier: Modifier) {
+    Row(modifier.clip(RoundedCornerShape(24.dp)).background(Surface1).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        ShapeIcon(icon, fill, ink, shape, 40.dp)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(value, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text(label, color = Muted, fontSize = 12.sp, maxLines = 1)
+        }
     }
 }
 
+/** A round previous / next button. */
 @Composable
-private fun StatItem(label: String, value: String) {
-    Column {
-        Text(label, color = Ink.copy(alpha = 0.75f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(value, color = Ink, fontSize = if (value.length > 10) 18.sp else 26.sp, fontWeight = FontWeight.ExtraBold)
-    }
+private fun StepButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(Surface2).clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, label, tint = if (enabled) Ink else Muted.copy(alpha = 0.4f)) }
 }
 
 @Composable
 private fun PosterCell(m: Movie, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Ink.copy(alpha = 0.08f)).clickable(onClick = onClick),
+        modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = 0.08f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(m.title, color = Ink.copy(alpha = 0.8f), fontSize = 9.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp))
