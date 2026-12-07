@@ -21,6 +21,12 @@ import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,7 +93,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                 Text(when (page) {
                     "account" -> "Account"; "colors" -> "Theme"; "data" -> "Data and backup"
                     "movies" -> "Movie data"; "help" -> "Help and about"; else -> "Settings" },
-                    fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                    fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (page) {
@@ -107,7 +113,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                             Spacer(Modifier.height(6.dp))
                             Text(status, fontSize = 12.sp, color = Muted)
                             Spacer(Modifier.height(8.dp))
-                            Button(onClick = { vm.cloud.poke() }, colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.Black)) { Text("Sync now") }
+                            Button(onClick = { vm.cloud.poke() }) { Text("Sync now") }
                         }
                         SetCard {
                             SetTitle("Account")
@@ -119,6 +125,24 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                     }
                     "colors" -> {
                         val ctx = LocalContext.current
+                        if (Pal.wallpaperAvailable) SetCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ShapeIcon(Icons.Default.Palette, T.secondaryContainer, T.onSecondaryContainer, CookieShape, 40.dp)
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Wallpaper colors", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                                    Text(
+                                        if (Pal.mode == Mode.Sky) "Not used with Sky, which keeps its own colors."
+                                        else "Take the colors from your phone's wallpaper (Material You).",
+                                        fontSize = 13.sp, color = Muted)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Switch(
+                                    Pal.wallpaper, { Pal.setWallpaper(ctx, it) }, enabled = Pal.mode != Mode.Sky,
+                                    thumbContent = if (Pal.wallpaper) { { Icon(Icons.Default.Check, null, modifier = Modifier.size(SwitchDefaults.IconSize)) } } else null
+                                )
+                            }
+                        }
                         SetCard {
                             Text("Choose how the app looks. Movie pages always take their colors from the poster.", fontSize = 13.sp, color = Muted)
                             Spacer(Modifier.height(8.dp))
@@ -154,8 +178,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                             SetTitle("Backup and restore")
                             Text("Save all your movies, payments and lists to one file, an extra copy on top of your account. In the file picker choose Google Drive or Downloads. Restore reads that file back.", fontSize = 13.sp, color = Muted)
                             Spacer(Modifier.height(8.dp))
-                            Button(onClick = { backupLauncher.launch("alist-backup-$dateStamp.json") },
-                                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black)) { Text("Back up now") }
+                            Button(onClick = { backupLauncher.launch("alist-backup-$dateStamp.json") }) { Text("Back up now") }
                             Spacer(Modifier.height(6.dp))
                             OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Restore from a backup") }
                         }
@@ -163,8 +186,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                             SetTitle("Export to spreadsheet")
                             Text("One Excel file laid out like your tracker sheet: a summary, your movie log, other theatres and membership payments. Opens in Excel and Google Sheets. It's only a copy.", fontSize = 13.sp, color = Muted)
                             Spacer(Modifier.height(8.dp))
-                            Button(onClick = { xlsxLauncher.launch("A-List-Tracker-$dateStamp.xlsx") },
-                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black)) { Text("Export to Excel (.xlsx)") }
+                            Button(onClick = { xlsxLauncher.launch("A-List-Tracker-$dateStamp.xlsx") }) { Text("Export to Excel (.xlsx)") }
                         }
                     }
                     "movies" -> {
@@ -172,7 +194,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                             SetTitle("Posters and details")
                             Text("Posters, cast and synopsis come from TMDB. If something looks wrong everywhere, download it all again.", fontSize = 13.sp, color = Muted)
                             Spacer(Modifier.height(8.dp))
-                            Button(onClick = { confirm = true }, colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.Black)) {
+                            Button(onClick = { confirm = true }) {
                                 Text("Re-download all posters and details")
                             }
                         }
@@ -205,37 +227,53 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                         }
                     }
                     else -> {
-                        SetCard(Modifier.clickable { page = "account" }) {
+                        // who is signed in, as the page's headline card
+                        val ink = T.onPrimaryContainer
+                        HeroCard(padding = PaddingValues(16.dp), onClick = { page = "account" }) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 val shown = user?.displayName?.substringBefore(' ').orEmpty()
-                                ProfileAvatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 46.dp)
+                                ProfileAvatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 52.dp)
                                 Column(Modifier.weight(1f)) {
-                                    Text(shown.ifBlank { "Your account" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                                    Text(user?.email ?: "Signed in with Google", fontSize = 13.sp, color = Muted, maxLines = 1)
+                                    Text(shown.ifBlank { "Your account" }, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = ink)
+                                    Text(if (status.startsWith("Synced")) "Synced · $movieCount movies" else (user?.email ?: "Signed in with Google"),
+                                        fontSize = 13.sp, color = ink.copy(alpha = 0.9f), maxLines = 1)
                                 }
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = ink)
                             }
                         }
+                        Spacer(Modifier.height(4.dp))
+                        val look = if (Pal.mode == Mode.Sky) "Sky · " + Pal.sky.label else Pal.mode.name + if (Pal.usingWallpaper) " · Wallpaper" else ""
                         val rows = listOf(
-                            Triple("Theme", if (Pal.mode == Mode.Sky) "Sky · " + Pal.sky.label else Pal.mode.name, "colors"),
-                            Triple("Account and sync", if (status.startsWith("Synced")) "Up to date" else "", "account"),
-                            Triple("Data and backup", "Backup, Excel", "data"),
-                            Triple("Movie data", "Posters, duplicates", "movies"),
-                            Triple("Help and about", "v$version", "help"),
+                            SettingRow("Theme", look, "colors", Icons.Default.Palette, CookieShape),
+                            SettingRow("Account and sync", if (status.startsWith("Synced")) "Up to date" else "", "account", Icons.Default.CloudSync, CloverShape),
+                            SettingRow("Data and backup", "Backup, Excel", "data", Icons.Default.Backup, SunnyShape),
+                            SettingRow("Movie data", "Posters, duplicates", "movies", Icons.Default.Movie, SquircleShape),
+                            SettingRow("Help and about", "v$version", "help", Icons.Default.Info, CircleShape),
                         )
-                        SetCard(padding = 0.dp) {
-                            rows.forEachIndexed { i, (title, value, key) ->
-                                Row(Modifier.fillMaxWidth().clickable { page = key }.padding(horizontal = 16.dp).height(56.dp),
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink)
-                                    Text(value, fontSize = 13.sp, color = Muted, maxLines = 1)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            rows.forEachIndexed { i, r ->
+                                Row(
+                                    Modifier.fillMaxWidth().clip(segmentShape(i, rows.size)).background(Surface1).clickable { page = r.key }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    ShapeIcon(r.icon, T.secondaryContainer, T.onSecondaryContainer, r.shape, 40.dp)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(r.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                                        if (r.value.isNotBlank()) Text(r.value, fontSize = 13.sp, color = Muted, maxLines = 1)
+                                    }
                                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
                                 }
-                                if (i < rows.size - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Hair)
                             }
                         }
-                        SetCard(Modifier.clickable { confirmOut = true }, padding = 0.dp) {
-                            Text("Sign out", Modifier.padding(horizontal = 16.dp, vertical = 17.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Red)
+                        Spacer(Modifier.height(4.dp))
+                        OutlinedButton(
+                            onClick = { confirmOut = true }, modifier = Modifier.fillMaxWidth().height(52.dp),
+                            border = BorderStroke(1.dp, T.outline)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Logout, null, tint = T.primary)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Sign out", color = T.primary, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -316,10 +354,13 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
     )
 }
 
+/** One row of the main Settings list. */
+private class SettingRow(val title: String, val value: String, val key: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val shape: androidx.compose.ui.graphics.Shape)
+
 /** A rounded card, like the cards in Budget Tracker's settings. */
 @Composable
 private fun SetCard(modifier: Modifier = Modifier, padding: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Surface1) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Surface1) {
         Column(Modifier.padding(padding), content = content)
     }
 }
@@ -341,8 +382,8 @@ private fun sendFeedback(context: android.content.Context, version: String) {
 /** The Google account photo in a circle, or the first letter of the name while it loads (or if there is none). */
 @Composable
 internal fun ProfileAvatar(photoUrl: String?, letter: Char, size: androidx.compose.ui.unit.Dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(Red), contentAlignment = Alignment.Center) {
-        Text(letter.uppercaseChar().toString(), color = Color.White, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold)
+    Box(Modifier.size(size).clip(CircleShape).background(T.tertiaryContainer), contentAlignment = Alignment.Center) {
+        Text(letter.uppercaseChar().toString(), color = T.onTertiaryContainer, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold)
         if (!photoUrl.isNullOrBlank() && photoUrl.startsWith("https://"))
             coil.compose.AsyncImage(model = photoUrl, contentDescription = "Profile photo", modifier = Modifier.size(size), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
     }
@@ -356,7 +397,7 @@ private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: ()
         Box(
             Modifier.fillMaxWidth().height(86.dp).clip(RoundedCornerShape(16.dp))
                 .background(Brush.verticalGradient(Pal.backgroundOf(m)))
-                .border(if (selected) 2.dp else 0.5.dp, if (selected) Gold else Hair, RoundedCornerShape(16.dp)),
+                .border(if (selected) 2.dp else 0.5.dp, if (selected) T.primary else Hair, RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.BottomCenter
         ) {
             Box(
@@ -368,8 +409,8 @@ private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: ()
         }
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(m.name, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) Gold else Ink)
-            if (selected) { Spacer(Modifier.width(4.dp)); Icon(Icons.Default.Check, null, tint = Gold, modifier = Modifier.size(15.dp)) }
+            Text(m.name, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) T.primary else Ink)
+            if (selected) { Spacer(Modifier.width(4.dp)); Icon(Icons.Default.Check, null, tint = T.primary, modifier = Modifier.size(15.dp)) }
         }
         Spacer(Modifier.height(4.dp))
     }

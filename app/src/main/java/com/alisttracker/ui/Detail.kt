@@ -3,6 +3,7 @@ package com.alisttracker.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -16,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -177,6 +179,21 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                     }
                 }
 
+                // what A-List saved on this visit
+                if (m.alist == "Yes" && m.total > 0) {
+                    val ink = T.onTertiaryContainer
+                    HeroCard(fill = T.tertiaryContainer, padding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ShapeIcon(Icons.Default.Savings, ink, T.tertiaryContainer, CookieShape, 40.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Saved ${money(m.total)}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ink)
+                                Text("Covered by A-List", fontSize = 13.sp, color = ink.copy(alpha = 0.9f))
+                            }
+                        }
+                    }
+                }
+
                 // your visit (the spreadsheet data)
                 Section("Your visit", accent) {
                     val whenText = listOfNotNull(prettyDate(m.date), m.showtime.ifBlank { null }?.let { prettyTime(it) }).joinToString(" · ")
@@ -195,13 +212,15 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                     if (!m.amc) DetailRow("Counts toward A-List", "No (other theater)")
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = onEdit, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
-                        Icon(Icons.Default.Edit, null); Spacer(Modifier.width(6.dp)); Text("Edit")
-                    }
-                    OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Delete, null, tint = Red); Spacer(Modifier.width(6.dp)); Text("Delete", color = Red)
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onEdit, modifier = Modifier.weight(1f).height(52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = T.secondaryContainer, contentColor = T.onSecondaryContainer)
+                    ) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(6.dp)); Text("Edit", fontWeight = FontWeight.Bold) }
+                    OutlinedButton(
+                        onClick = { confirmDelete = true }, modifier = Modifier.weight(1f).height(52.dp),
+                        border = BorderStroke(1.dp, T.outline)
+                    ) { Icon(Icons.Default.Delete, null, tint = T.primary); Spacer(Modifier.width(6.dp)); Text("Delete", color = T.primary, fontWeight = FontWeight.Bold) }
                 }
                 Spacer(Modifier.navigationBarsPadding().height(16.dp))
             }
@@ -236,8 +255,8 @@ fun StarRating(rating: Int, size: androidx.compose.ui.unit.Dp = 32.dp, onChange:
     Row {
         for (i in 1..5) {
             Icon(
-                if (i <= rating) Icons.Default.Star else Icons.Default.StarBorder, "$i stars",
-                tint = if (i <= rating) Gold else Muted,
+                Icons.Rounded.Star, "$i stars",
+                tint = if (i <= rating) Gold else Hair,
                 modifier = Modifier.size(size).clip(CircleShape).clickable { onChange(if (i == rating) 0 else i) }.padding(2.dp))
         }
     }

@@ -12,7 +12,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +29,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -94,12 +96,13 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
             .verticalScroll(rememberScrollState())
     ) {
         // year picker + share
-        Row(Modifier.fillMaxWidth().background(grad.first()).padding(top = 12.dp, start = 16.dp, end = 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(grad.first()).padding(top = 12.dp, start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            PageTitle("Rewind", Modifier.weight(1f))
             var open by remember { mutableStateOf(false) }
             Box {
                 Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(Ink.copy(alpha = 0.10f)).clickable { open = true }
-                        .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    Modifier.clip(RoundedCornerShape(50)).background(Surface2).clickable { open = true }
+                        .padding(start = 16.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("$year", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -109,14 +112,14 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                     years.forEach { y -> DropdownMenuItem(text = { Text("$y") }, onClick = { year = y; open = false }) }
                 }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             if (yearMode && list.isNotEmpty()) {
                 Text(
-                    "Year card", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF4DB3FF).copy(alpha = 0.9f))
+                    "Year card", color = T.onSecondaryContainer, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(T.secondaryContainer)
                         .clickable { showCard = true }.padding(horizontal = 16.dp, vertical = 10.dp)
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
             }
             IconButton(
                 onClick = {
@@ -137,9 +140,15 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                         ctx.startActivity(Intent.createChooser(send, "Share rewind"))
                     }
                 },
-                modifier = Modifier.clip(CircleShape).background(Color(0xFF4DB3FF).copy(alpha = 0.9f))
-            ) { Icon(Icons.Default.Share, "Share", tint = Color.White) }
+                modifier = Modifier.clip(CircleShape).background(T.primary)
+            ) { Icon(Icons.Default.Share, "Share", tint = T.onPrimary) }
         }
+        // month (or the whole year) to look back on
+        PillTabs(
+            listOf("Year") + (1..12).map { Month.of(it).getDisplayName(TextStyle.SHORT, Locale.US) },
+            month, { month = it },
+            Modifier.background(grad.first()).padding(top = 4.dp)
+        )
 
         // everything below is what gets captured as the shared image
         Column(
@@ -148,32 +157,37 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 .background(Brush.verticalGradient(grad))
                 .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            for (mm in 0..12) {
-                val sel = mm == month
-                Text(
-                    if (mm == 0) "Year" else Month.of(mm).getDisplayName(TextStyle.SHORT, Locale.US),
-                    color = if (sel) Ink else Ink.copy(alpha = 0.6f),
-                    fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.Medium,
-                    fontSize = 16.sp,
-                    modifier = Modifier.clickable { month = mm }
-                )
+        // headline card: how many movies, and (for a month) a fan of their posters
+        val heroInk = T.onPrimaryContainer
+        HeroCard(padding = PaddingValues(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 22.dp)) {
+            Text(if (yearMode) "$year in review" else "Your month at the movies", color = heroInk.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(monthName, color = heroInk, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp, lineHeight = 48.sp)
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("${list.size} movie${if (list.size == 1) "" else "s"}") }
+                    if (minutes > 0) append(" · $hours in the dark")
+                },
+                color = heroInk, fontSize = 16.sp
+            )
+            val fan = list.filter { it.posterPath.isNotBlank() && it.posterPath != "-" }.take(5)
+            if (!yearMode && fan.isNotEmpty()) {
+                Spacer(Modifier.height(18.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    val mid = (fan.size - 1) / 2f
+                    fan.forEachIndexed { i, m ->
+                        val step = i - mid
+                        Box(
+                            Modifier.padding(horizontal = 0.dp).offset(x = (-10 * (i - mid)).dp, y = (kotlin.math.abs(step) * 4).dp)
+                                .zIndex(10f - kotlin.math.abs(step)).rotate(step * 5f)
+                                .width(60.dp).height(90.dp).shadow(6.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(Surface2)
+                        ) {
+                            AsyncImage("https://image.tmdb.org/t/p/w185${m.posterPath}", m.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
             }
         }
-
-        Spacer(Modifier.height(24.dp))
-        Text(if (yearMode) "$year in Review" else "A-List Rewind", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-        Text(
-            buildAnnotatedString {
-                append("You saw ")
-                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, fontSize = 40.sp)) { append("${list.size}") }
-                append(if (yearMode) "\nmovies in " else "\nmovies in ")
-                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(monthName) }
-                append(".")
-            },
-            color = Ink.copy(alpha = 0.92f), fontSize = 26.sp, lineHeight = 34.sp
-        )
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(14.dp))
 
         if (list.isEmpty()) {
             Text("No movies logged in $monthName $year.", color = Ink.copy(alpha = 0.7f), fontSize = 15.sp)
@@ -181,14 +195,14 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
             val topFormat = list.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().maxByOrNull { it.value }
             val topTheater = list.filter { it.theater.isNotBlank() }.groupingBy { it.theater }.eachCount().maxByOrNull { it.value }
             val busiest = list.groupingBy { it.date.substring(5, 7).toIntOrNull() ?: 0 }.eachCount().maxByOrNull { it.value }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatItem("Total Savings", money(savings))
                     StatItem("Hours Watched", hours)
                     StatItem("PLF Movies", "$plf")
                     StatItem("Favorite Format", topFormat?.key ?: "-")
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatItem("Cost per Movie", money(perMovie))
                     StatItem("Theaters Visited", "$theaters")
                     StatItem("Busiest Month", busiest?.let { Month.of(it.key.coerceIn(1, 12)).getDisplayName(TextStyle.FULL, Locale.US) + " (${it.value})" } ?: "-")
@@ -204,7 +218,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatItem("Total Savings", money(savings))
                     StatItem("Cost per Movie", money(perMovie))
                     StatItem("Hours Watched", hours)
@@ -229,16 +243,16 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
 
 @Composable
 private fun StatItem(label: String, value: String) {
-    Column {
-        Text(label, color = Ink.copy(alpha = 0.75f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(value, color = Ink, fontSize = if (value.length > 10) 18.sp else 26.sp, fontWeight = FontWeight.ExtraBold)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface1).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Text(label, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(value, color = Ink, fontSize = if (value.length > 10) 17.sp else 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
     }
 }
 
 @Composable
 private fun PosterCell(m: Movie, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Ink.copy(alpha = 0.08f)).clickable(onClick = onClick),
+        modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = 0.08f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(m.title, color = Ink.copy(alpha = 0.8f), fontSize = 9.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp))
