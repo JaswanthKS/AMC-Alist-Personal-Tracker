@@ -241,31 +241,66 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = ink)
                             }
                         }
-                        Spacer(Modifier.height(4.dp))
-                        val look = if (Pal.mode == Mode.Sky) "Sky · " + Pal.sky.label else Pal.mode.name + if (Pal.usingWallpaper) " · Wallpaper" else ""
-                        val rows = listOf(
-                            SettingRow("Theme", look, "colors", Icons.Default.Palette, CookieShape),
-                            SettingRow("Account and sync", if (status.startsWith("Synced")) "Up to date" else "", "account", Icons.Default.CloudSync, CloverShape),
-                            SettingRow("Data and backup", "Backup, Excel", "data", Icons.Default.Backup, SunnyShape),
-                            SettingRow("Movie data", "Posters, duplicates", "movies", Icons.Default.Movie, SquircleShape),
-                            SettingRow("Help and about", "v$version", "help", Icons.Default.Info, CircleShape),
-                        )
+                        // ---- the look, right here: Dark / Black / Light / Sky, wallpaper colours and the skies ----
+                        SetLabel("Look")
+                        val modes = listOf(Mode.Dark, Mode.Black, Mode.Light, Mode.Sky)
+                        ConnectedButtonGroup(modes.map { it.name }, modes.indexOf(Pal.mode), { Pal.setMode(ctx, modes[it]) }, fontSize = 13)
+                        val lookRows = (if (Pal.wallpaperAvailable) 1 else 0) + 1
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            rows.forEachIndexed { i, r ->
-                                Row(
-                                    Modifier.fillMaxWidth().clip(segmentShape(i, rows.size)).background(Surface1).clickable { page = r.key }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    ShapeIcon(r.icon, T.secondaryContainer, T.onSecondaryContainer, r.shape, 40.dp)
+                            if (Pal.wallpaperAvailable) Row(
+                                Modifier.fillMaxWidth().clip(segmentShape(0, lookRows)).background(Surface1)
+                                    .clickable(enabled = Pal.mode != Mode.Sky) { Pal.setWallpaper(ctx, !Pal.wallpaper) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                ShapeIcon(Icons.Default.Palette, T.secondaryContainer, T.onSecondaryContainer, CookieShape, 40.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text("Wallpaper colors", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                                    Text(if (Pal.mode == Mode.Sky) "Not used with Sky" else "Match your phone's Material You colors", fontSize = 13.sp, color = Muted, maxLines = 1)
+                                }
+                                Switch(
+                                    Pal.wallpaper, { Pal.setWallpaper(ctx, it) }, enabled = Pal.mode != Mode.Sky,
+                                    thumbContent = if (Pal.wallpaper) { { Icon(Icons.Default.Check, null, modifier = Modifier.size(SwitchDefaults.IconSize)) } } else null
+                                )
+                            }
+                            Column(
+                                Modifier.fillMaxWidth().clip(segmentShape(lookRows - 1, lookRows)).background(Surface1)
+                                    .clickable { page = "colors" }.padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(r.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                                        if (r.value.isNotBlank()) Text(r.value, fontSize = 13.sp, color = Muted, maxLines = 1)
+                                        Text("Skies", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                                        Text("Used when the look is Sky · ${Pal.sky.label}", fontSize = 13.sp, color = Muted, maxLines = 1)
                                     }
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "All theme options", tint = Muted)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                // tap a sky to use it
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Sky.entries.forEach { k ->
+                                        val chosen = Pal.mode == Mode.Sky && k == Pal.sky
+                                        Box(
+                                            Modifier.size(24.dp)
+                                                .border(if (chosen) 2.dp else 0.dp, if (chosen) T.primary else Color.Transparent, CircleShape)
+                                                .padding(if (chosen) 3.dp else 0.dp).clip(CircleShape)
+                                                .background(Brush.verticalGradient(k.stops))
+                                                .clickable { Pal.setSky(ctx, k); Pal.setMode(ctx, Mode.Sky) }
+                                        )
+                                    }
                                 }
                             }
                         }
+
+                        // ---- your data and the rest ----
+                        SetLabel("Your data")
+                        val rows = listOf(
+                            SettingRow("Account and sync", if (status.startsWith("Synced")) "Up to date" else "", "account", Icons.Default.CloudSync, CloverShape),
+                            SettingRow("Data and backup", "Backup, Excel", "data", Icons.Default.Backup, SunnyShape),
+                            SettingRow("Movie data", "Posters, duplicates", "movies", Icons.Default.Movie, SquircleShape),
+                        )
+                        SettingRows(rows) { page = it }
+                        SetLabel("About")
+                        SettingRows(listOf(SettingRow("Help and about", "Feedback, privacy · v$version", "help", Icons.Default.Info, CircleShape))) { page = it }
                         Spacer(Modifier.height(4.dp))
                         OutlinedButton(
                             onClick = { confirmOut = true }, modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -352,6 +387,33 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
         confirmButton = { TextButton(onClick = { onRefetch(); confirm = false }) { Text("Re-download") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
     )
+}
+
+/** A small accent heading above a group of settings. */
+@Composable
+private fun SetLabel(text: String) {
+    Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = T.primary, modifier = Modifier.padding(start = 6.dp, top = 8.dp))
+}
+
+/** Settings rows as one segmented group; tapping a row opens its page. */
+@Composable
+private fun SettingRows(rows: List<SettingRow>, onOpen: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        rows.forEachIndexed { i, r ->
+            Row(
+                Modifier.fillMaxWidth().clip(segmentShape(i, rows.size)).background(Surface1).clickable { onOpen(r.key) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                ShapeIcon(r.icon, T.secondaryContainer, T.onSecondaryContainer, r.shape, 40.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(r.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    if (r.value.isNotBlank()) Text(r.value, fontSize = 13.sp, color = Muted, maxLines = 1)
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
+            }
+        }
+    }
 }
 
 /** One row of the main Settings list. */

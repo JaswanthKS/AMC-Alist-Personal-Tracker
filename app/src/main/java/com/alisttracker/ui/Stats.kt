@@ -91,3 +91,25 @@ fun concessionStats(all: List<Movie>): ConcessionStats {
     val cashOut = withSpend.filter { it.concessionsPay != "Rewards" && it.concessionsPay != "Gift Card" }.sumOf { it.concessions }
     return ConcessionStats(withSpend.sumOf { it.concessions }, withSpend.size, byPay, cashOut)
 }
+
+/** Longest run of consecutive calendar weeks (Monday start) with at least one AMC visit. */
+fun bestWeekStreak(all: List<Movie>): Int {
+    val weeks = all.filter { it.amc }.mapNotNull { runCatching { java.time.LocalDate.parse(it.date) }.getOrNull() }
+        .map { it.with(java.time.DayOfWeek.MONDAY) }.distinct().sorted()
+    if (weeks.isEmpty()) return 0
+    var best = 1; var run = 1
+    for (i in 1 until weeks.size) {
+        run = if (java.time.temporal.ChronoUnit.WEEKS.between(weeks[i - 1], weeks[i]) == 1L) run + 1 else 1
+        if (run > best) best = run
+    }
+    return best
+}
+
+/** "March 2024": the first month with a membership payment, or else the first AMC visit. */
+fun memberSince(all: List<Movie>, subs: List<SubPayment>): String? {
+    val fromSubs = subs.filter { it.amount > 0 }.minWithOrNull(compareBy<SubPayment>({ it.year }, { it.month }))
+        ?.let { java.time.YearMonth.of(it.year, it.month.coerceIn(1, 12)) }
+    val fromVisits = all.filter { it.amc }.minOfOrNull { it.date }?.let { runCatching { java.time.YearMonth.parse(it.take(7)) }.getOrNull() }
+    val ym = listOfNotNull(fromSubs, fromVisits).minOrNull() ?: return null
+    return ym.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US) + " " + ym.year
+}
