@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [1.3.1] - Unreleased
 
+### Moved
+- **Own Firebase project.** A-List Tracker now signs in and syncs through its own Firebase project ("A-List Tracker"), no longer the one it shared with Budget Tracker, so Google's sign-in screen and emails show the right name. Everyone signs in once after updating; the movies on the phone upload to the new project by themselves. The database rules are in `firestore.rules`.
+
 ### Added
 - **Welcome sheet** on a new account's first start: add the AMC theaters you go to, and your A-List plan's monthly price and charge day. Your latest payment is recorded and the rest follow every month. Skip leaves it all for later.
 - **Charge day**: membership payments are added on your own billing day instead of always the 30th (Stats → Money → Change price or day). Accounts that never set one keep the 30th.
