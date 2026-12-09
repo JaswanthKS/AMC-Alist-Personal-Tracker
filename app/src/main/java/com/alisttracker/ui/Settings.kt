@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Theaters
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.shape.CircleShape
@@ -56,7 +58,7 @@ val GradientPresets = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLists: () -> Unit = {}, onBack: () -> Unit) {
     var page by rememberSaveable { mutableStateOf("main") }
     BackHandler(onBack = onBack)
     BackHandler(enabled = page != "main") { page = "main" }
@@ -66,6 +68,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
     var confirmOut by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
+    var editPlan by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val user by vm.user.collectAsState()
@@ -180,7 +183,8 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                             Spacer(Modifier.height(8.dp))
                             Button(onClick = { backupLauncher.launch("alist-backup-$dateStamp.json") }) { Text("Back up now") }
                             Spacer(Modifier.height(6.dp))
-                            OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Restore from a backup") }
+                            // any file type: Drive can label a backup .json differently, and restoreFrom checks the file anyway
+                            OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("*/*")) }) { Text("Restore from a backup") }
                         }
                         SetCard {
                             SetTitle("Export to spreadsheet")
@@ -291,6 +295,21 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
                             }
                         }
 
+                        // ---- the plan and the theaters (set on the welcome sheet, or here if it was skipped) ----
+                        SetLabel("Your A-List")
+                        val subs by vm.subs.collectAsState()
+                        val price by vm.membershipPrice.collectAsState()
+                        val billDay by vm.billDay.collectAsState()
+                        val options by vm.options.collectAsState()
+                        val now = com.alisttracker.data.Billing.priceNow(price, subs)
+                        val theaterCount = options.count { it.type == com.alisttracker.data.OptType.THEATER }
+                        SettingRows(listOf(
+                            SettingRow("Plan", if (now > 0.0) "${money(now)} a month · charged on the ${ordinal(billDay)}" else "Not set up yet · tap to add",
+                                "plan", Icons.Default.ConfirmationNumber, CookieShape),
+                            SettingRow("Your theaters", when (theaterCount) { 0 -> "None yet · add them on the Lists tab"; 1 -> "1 theater · Lists tab"; else -> "$theaterCount theaters · Lists tab" },
+                                "lists", Icons.Default.Theaters, SunnyShape),
+                        )) { key -> if (key == "plan") editPlan = true else onOpenLists() }
+
                         // ---- your data and the rest ----
                         SetLabel("Your data")
                         val rows = listOf(
@@ -316,6 +335,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onBack: (
             }
         }
     }
+    if (editPlan) PlanDialog(vm, vm.subs.collectAsState().value) { editPlan = false }
     if (confirmOut) AlertDialog(
         onDismissRequest = { confirmOut = false },
         title = { Text("Sign out?") },

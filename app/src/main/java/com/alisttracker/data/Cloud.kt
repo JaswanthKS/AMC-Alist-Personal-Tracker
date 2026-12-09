@@ -135,6 +135,12 @@ class CloudSync(
         abstract suspend fun local(): Map<String, Map<String, Any?>>
         abstract suspend fun write(id: String, f: Map<String, Any?>)
         abstract suspend fun remove(id: String)
+        /**
+         * The first time this phone meets an item that it also has (no record of an earlier sync, as on a phone
+         * joining an account or the move to a new project), which copy to keep. Most lists take the cloud's; settings
+         * combine the two, so a phone that signed in first with empty settings can't wipe another phone's.
+         */
+        open fun firstMerge(local: Map<String, Any?>, remote: Map<String, Any?>): Map<String, Any?> = remote
         fun canon(data: Map<String, Any?>): Map<String, Any?> = schema.split(',').associate { kv ->
             val (k, t) = kv.split(':')
             val v = data[k]
@@ -198,16 +204,33 @@ class CloudSync(
         override suspend fun remove(id: String) = dao.deleteWatchAt(id.toInt())
     }
 
-    /** A few settings that should follow the person: membership price, chosen posters and the background gradient. */
-    private val prefs = object : Coll("alist_prefs", "membership_price:D,custom_posters:S,gradient:L") {
+    /**
+     * A few settings that should follow the person: membership price and charge day, chosen posters and the
+     * background gradient. A charge day of 0 means not set (an account from before 1.3.1 reads as 0).
+     */
+    private val prefs = object : Coll("alist_prefs", "membership_price:D,custom_posters:S,gradient:L,bill_day:L") {
         override suspend fun local(): Map<String, Map<String, Any?>> = mapOf("main" to mapOf<String, Any?>(
             "membership_price" to settings.getFloat("membership_price", 0f).toDouble(),
             "custom_posters" to (settings.getString("custom_posters", "{}") ?: "{}"),
-            "gradient" to settings.getInt("gradient", 0).toLong()))
+            "gradient" to settings.getInt("gradient", 0).toLong(),
+            "bill_day" to settings.getInt("bill_day", 0).toLong()))
         override suspend fun write(id: String, f: Map<String, Any?>) {
             settings.edit().putFloat("membership_price", (f["membership_price"] as Double).toFloat())
-                .putString("custom_posters", f["custom_posters"] as String).putInt("gradient", (f["gradient"] as Long).toInt()).apply()
+                .putString("custom_posters", f["custom_posters"] as String).putInt("gradient", (f["gradient"] as Long).toInt())
+                .putInt("bill_day", (f["bill_day"] as Long).toInt()).apply()
             onPrefsApplied()
+        }
+        /** A setting left at its default in the cloud keeps this phone's value; chosen posters from both are kept. */
+        override fun firstMerge(local: Map<String, Any?>, remote: Map<String, Any?>): Map<String, Any?> {
+            fun pick(key: String, unset: Any) = if (remote[key] == unset) local[key] else remote[key]
+            val posters = runCatching {
+                val both = org.json.JSONObject((local["custom_posters"] as? String) ?: "{}")
+                val cloud = org.json.JSONObject((remote["custom_posters"] as? String) ?: "{}")
+                cloud.keys().forEach { k -> both.put(k, cloud.get(k)) }
+                both.toString()
+            }.getOrElse { remote["custom_posters"] }
+            return mapOf("membership_price" to pick("membership_price", 0.0), "custom_posters" to posters,
+                "gradient" to pick("gradient", 0L), "bill_day" to pick("bill_day", 0L))
         }
         override suspend fun remove(id: String) {}
     }
@@ -258,7 +281,8 @@ class CloudSync(
     private suspend fun applyRemote(c: Coll, qs: QuerySnapshot) {
         val snap = snaps[c.name] ?: return
         if (c === movies) ensureUids()
-        val local = c.local().mapValues { hash(it.value) }.toMutableMap()
+        val localItems = c.local()
+        val local = localItems.mapValues { hash(it.value) }.toMutableMap()
         var changed = false
         for (ch in qs.documentChanges) {
             val id = ch.document.id
@@ -271,7 +295,9 @@ class CloudSync(
                     if (lh == rh) { snap[id] = rh; continue }
                     val synced = snap[id]
                     if (lh != null && synced != null && lh != synced) continue   // changed on this phone since the last sync: it wins and goes up
-                    c.write(id, f); local[id] = rh; snap[id] = rh; changed = true
+                    // never synced here but on this phone too: the list decides (if the result differs from the cloud, it goes up next)
+                    val keep = localItems[id]?.takeIf { synced == null }?.let { c.firstMerge(it, f) } ?: f
+                    c.write(id, keep); local[id] = hash(keep); snap[id] = rh; changed = true
                 }
                 DocumentChange.Type.REMOVED -> {
                     val lh = local[id]
@@ -357,6 +383,10 @@ class CloudSync(
     private suspend fun wipeLocal() {
         dao.deleteAllMovies(); dao.deleteAllSubs(); dao.deleteAllOptions(); dao.deleteAllWatch()
         store.edit().clear().apply()
+        // The account's own settings go too, so the next account on this phone starts clean (and never uploads them
+        // as its own); they come back from the cloud at the next sign-in. The phone's look (theme, sky) stays.
+        settings.edit().remove("membership_price").remove("bill_day").remove("custom_posters").remove("gradient")
+            .remove("welcome_done").apply()
         runCatching { MonthWidget.refresh(app) }
     }
 

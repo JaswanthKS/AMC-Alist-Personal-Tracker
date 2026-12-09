@@ -2,7 +2,27 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
-## [1.3.0] - Unreleased
+## [1.3.1] - Unreleased
+
+### Moved
+- **Own Firebase project.** A-List Tracker now signs in and syncs through its own Firebase project ("A-List Tracker"), no longer the one it shared with Budget Tracker, so Google's sign-in screen and emails show the right name. Everyone signs in once after updating; the movies on the phone upload to the new project by themselves. The database rules are in `firestore.rules`.
+
+### Added
+- **Welcome sheet** on a new account's first start: add the AMC theaters you go to, and your A-List plan's monthly price and charge day. Your latest payment is recorded and the rest follow every month. Skip leaves it all for later.
+- **Charge day**: membership payments are added on your own billing day instead of always the 30th (Stats → Money → Change price or day). Accounts that never set one keep the 30th.
+- **Settings → Your A-List**: your plan (price and charge day) and a shortcut to your theaters on the Lists tab, for anyone who skipped the welcome sheet. Setting a plan on an account with no payments records the latest one, so the monthly payments start.
+- An empty Log says so, with a Log a movie button, and a search or filter with no results offers to clear it.
+
+### Changed
+- **New accounts start with their own lists**: AMC's formats (Standard, IMAX, IMAX 70mm, 70mm, Dolby Cinema, Prime, XL, Laser at AMC, ScreenX, 4DX), English, and the usual freebies, with no theaters until you add yours. Accounts that already have lists are not touched.
+- A new visit's fee starts at the fee of your latest AMC visit rather than a fixed $2.19.
+- **Log a visit:** Save moved to the top, next to the title, so it is always on screen. The sheet now opens inside the app instead of a separate window, so it fits the screen and the keyboard no longer pushes the form up twice.
+- **Filters** are a Material 3 bottom sheet: filter chips for rating, year, format, language and ticket, "Watched in 3D" and "Rewatched movies", Clear all, and a button with the number of matching visits. Drag it down, tap outside or press back to close.
+- **This A-List week** replaces "Last 7 days" on the Log card, the Stats month card and the widget. It counts AMC's real week (Friday to Thursday, resetting every Friday) and includes tickets booked for later in the week, shown as tonal tickets with "booked ahead".
+- **Rewatch** now tags every visit of a movie seen more than once, the first viewing too. The filter is "Rewatched movies", and the movie page says how many times you've seen it.
+- Smoother: Log rows lay out in one pass, the list keeps its place when you switch tabs, filtering only reruns when something changes, poster thumbnails load at a smaller size, and the Play build is optimized with R8.
+
+## [1.3.0] - 2026-12-07
 
 ### Added
 - **Wallpaper colors** (Settings → Theme, Android 12 and later): Material You colours from your phone's wallpaper on the Dark, Black and Light looks.
@@ -18,7 +38,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Movie page: the backdrop across the top with the title on it, tags, your rating, When / Where / Ticket rows, a savings card and notes, then the synopsis, cast and other details as before.
 - Settings: profile card, the look (Dark / Black / Light / Sky, wallpaper colors and skies) on the main page, and rows with shaped icons.
 
-## [1.2.1] - Unreleased
+## [1.2.1] - 2026-12-07 (released as part of 1.3.0)
 
 ### Added
 - Tap a tag on a Log card (format, 3D, Rewatch or language) to show only those visits; tap it again to clear. Rewatch shows only the second visit onward, never the first.
@@ -80,6 +100,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - Initial versions: movie log, savings tracking, ratings, filters, concessions, share card styles, a home screen widget and a privacy policy.
 
-[1.2.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.1.0...main
+[1.3.1]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.0...v1.3.1
+[1.3.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.0.8...v1.1.0
 [1.0.8]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.0.7...v1.0.8

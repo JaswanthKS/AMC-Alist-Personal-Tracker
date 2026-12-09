@@ -34,11 +34,9 @@ private fun Movie.matchesFormat(f: String) = when (f) {
 /** Titles compare ignoring case, spacing and punctuation so "Dune: Part Two" and "dune part two" match. */
 internal fun normTitle(t: String) = t.lowercase(Locale.US).filter { it.isLetterOrDigit() }
 
-/** Ids of visits that are a repeat: the same movie was already logged on an earlier visit. */
+/** Ids of every visit to a movie seen more than once, the first viewing included (all of them get the Rewatch tag). */
 internal fun rewatchIds(movies: List<Movie>): Set<Long> =
-    movies.groupBy { normTitle(it.title) }.values.flatMap { visits ->
-        visits.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }, { it.id })).drop(1).map { it.id }
-    }.toSet()
+    movies.groupBy { normTitle(it.title) }.values.filter { it.size > 1 }.flatMapTo(HashSet<Long>()) { visits -> visits.map { it.id } }
 
 /**
  * Year + format picker with a movie count, plus the movies seen more than once.

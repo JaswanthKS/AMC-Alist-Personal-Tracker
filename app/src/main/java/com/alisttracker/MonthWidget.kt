@@ -9,7 +9,7 @@ import android.widget.RemoteViews
 import com.alisttracker.data.AppDb
 import com.alisttracker.ui.money
 import com.alisttracker.ui.monthSummary
-import com.alisttracker.ui.visitsLast7Days
+import com.alisttracker.ui.aListWeek
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import kotlin.concurrent.thread
@@ -39,7 +39,7 @@ class MonthWidget : AppWidgetProvider() {
                         ms.paidOff -> "Paid off · ${money(ms.net)} ahead"
                         else -> "${money(ms.cost - ms.value)} to cover membership"
                     })
-                    rv.setTextViewText(R.id.w_week, "Last 7 days: ${visitsLast7Days(movies)} of ${com.alisttracker.data.Billing.WEEKLY_LIMIT}")
+                    rv.setTextViewText(R.id.w_week, "This week: ${aListWeek(movies).used} of ${com.alisttracker.data.Billing.WEEKLY_LIMIT}")
                     val open = app.packageManager.getLaunchIntentForPackage(app.packageName)
                     if (open != null) rv.setOnClickPendingIntent(R.id.widget_root,
                         PendingIntent.getActivity(app, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

@@ -62,7 +62,9 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
     val tint by animateColorAsState(rawTint ?: Color(0xFF2A2140), tween(700), label = "tint")
     val pageTop = lerpColor(Bg, tint, if (Pal.light) 0.18f else 0.32f)
     val allMovies by vm.movies.collectAsState()
-    val rewatch = remember(allMovies, m.id) { m.id in rewatchIds(allMovies) }
+    // how many times this movie has been seen; every visit of a movie seen more than once is a rewatch
+    val timesSeen = remember(allMovies, m.title) { normTitle(m.title).let { t -> allMovies.count { normTitle(it.title) == t } } }
+    val rewatch = timesSeen > 1
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(pageTop, Bg, Bg)))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // ---- hero: the backdrop (or poster) across the top, fading into the page, with the title on it ----
@@ -154,7 +156,7 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("Saved ${money(m.total)}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ink)
-                                Text(if (rewatch) "A rewatch, covered by A-List" else "Covered by A-List", fontSize = 13.sp, color = ink.copy(alpha = 0.9f))
+                                Text(if (rewatch) "Seen $timesSeen times, covered by A-List" else "Covered by A-List", fontSize = 13.sp, color = ink.copy(alpha = 0.9f))
                             }
                         }
                     }

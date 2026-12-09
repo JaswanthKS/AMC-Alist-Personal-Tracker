@@ -1,6 +1,6 @@
 # Privacy Policy – A-List Tracker
 
-_Last updated: December 1, 2026_
+_Last updated: December 9, 2026_
 
 A-List Tracker ("the app") is a personal movie-visit tracker. This policy explains what happens to your information.
 
@@ -21,7 +21,7 @@ The app stores the movie visits you enter (title, date, theater, format, price, 
 
 **Google sign-in and Firebase (Google).** The app uses Google Sign-In and Firebase Authentication to identify you (your name, email address and a unique account ID), and Cloud Firestore to store your visits, watchlist, membership payments and app settings under that account ID. Security rules allow only you to read or write that data. It is processed by Google as the service provider; Google's privacy policy applies. The developer can technically access the database as the project administrator but does not look at or use your data.
 
-**Deleting your data.** In Settings, "Delete my cloud data" permanently deletes everything stored in your account for this app and clears the phone. You can also email the contact below to ask for deletion.
+**Deleting your data.** In Settings, "Delete cloud data" permanently deletes everything stored in your account for this app and clears the phone. You can also email the contact below to ask for deletion.
 
 ## Backups and exports
 

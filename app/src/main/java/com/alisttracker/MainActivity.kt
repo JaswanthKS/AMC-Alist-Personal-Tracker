@@ -77,36 +77,76 @@ class MainVM(app: Application) : AndroidViewModel(app) {
 
     /** Keeps this phone and the person's account in step (see data/Cloud.kt). */
     val cloud = CloudSync(app, dao, viewModelScope,
-        onPrefsApplied = { membershipPrice.value = billPrefs.getFloat("membership_price", 0f).toDouble() },
+        onPrefsApplied = {
+            membershipPrice.value = billPrefs.getFloat("membership_price", 0f).toDouble()
+            billDay.value = storedBillDay()
+        },
         onFirstSync = {
             seedOptionsIfEmpty(dao)   // first ever start: fill the lists once the account's own lists have been checked
+            firstSyncDone.value = true
             runCatching { ReleaseReminders.check(app) }
             autoBill()
             fetchPosters()
         })
 
+    /** True once this start's first sync has finished, so "no movies yet" really means a new account (see the welcome sheet). */
+    val firstSyncDone = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     init {
         ReleaseReminders.schedule(app)
         viewModelScope.launch {
+            var wasSignedIn = false
             Auth.user.collect { u ->
                 user.value = u
                 if (u != null) {
+                    wasSignedIn = true
                     cloud.start(u.uid)
                     fetchPosters()   // every start: fill in any poster that is still missing (no-op when none are)
-                } else cloud.stop()
+                } else {
+                    cloud.stop()
+                    if (wasSignedIn) {
+                        // just signed out: forget that account's plan, and wait for the next account's own first sync
+                        wasSignedIn = false
+                        firstSyncDone.value = false
+                        membershipPrice.value = billPrefs.getFloat("membership_price", 0f).toDouble()
+                        billDay.value = storedBillDay()
+                    }
+                }
             }
         }
     }
 
-    // ---- automatic monthly membership payment (AMC charges on the 30th) ----
+    // ---- automatic monthly membership payment (AMC charges on the day you joined; the 30th until one is set) ----
     private val billPrefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     val membershipPrice = kotlinx.coroutines.flow.MutableStateFlow(billPrefs.getFloat("membership_price", 0f).toDouble())
+    private fun storedBillDay() = billPrefs.getInt("bill_day", 0).let { if (it in 1..31) it else Billing.DAY }
+    /** Day of the month AMC charges the membership. */
+    val billDay = kotlinx.coroutines.flow.MutableStateFlow(storedBillDay())
+
+    fun setBillDay(day: Int) {
+        if (day !in 1..31) return
+        billDay.value = day
+        billPrefs.edit().putInt("bill_day", day).apply()
+        cloud.poke()
+        autoBill()
+    }
+
+    /**
+     * From the welcome sheet: the plan's price and charge day. On an account with no payments yet it records the
+     * latest charge, so the monthly payments carry on from there by themselves.
+     */
+    fun startMembership(price: Double, day: Int) {
+        if (price <= 0.0 || day !in 1..31) return
+        billDay.value = day
+        billPrefs.edit().putInt("bill_day", day).apply()
+        setMembershipPrice(price)
+    }
 
     /** Adds every month that has been charged but is not recorded yet. Never changes a month already recorded. */
     fun autoBill() = viewModelScope.launch {
         val have = dao.allSubs()
         val price = Billing.priceNow(membershipPrice.value, have)
-        val add = Billing.missing(have, price, java.time.LocalDate.now())
+        val add = Billing.missing(have, price, java.time.LocalDate.now(), billDay.value)
         if (add.isNotEmpty()) { dao.upsertSubs(add); MonthWidget.refresh(getApplication()) }
     }
 
@@ -115,8 +155,13 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         if (price <= 0.0) return@launch
         membershipPrice.value = price
         billPrefs.edit().putFloat("membership_price", price.toFloat()).apply()
+        // no payment recorded yet (a new account): record the latest charge, so the monthly fill has somewhere to start
+        if (dao.allSubs().isEmpty()) {
+            val ym = Billing.lastCharged(java.time.LocalDate.now(), billDay.value)
+            dao.upsertSubs(listOf(SubPayment(ym.year, ym.monthValue, price)))
+        }
         cloud.poke()
-        val ahead = Billing.futureWithPrice(dao.allSubs(), price, java.time.LocalDate.now())
+        val ahead = Billing.futureWithPrice(dao.allSubs(), price, java.time.LocalDate.now(), billDay.value)
         if (ahead.isNotEmpty()) dao.upsertSubs(ahead)
         autoBill()
         MonthWidget.refresh(getApplication())

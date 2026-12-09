@@ -33,8 +33,8 @@ android {
         applicationId = "com.alisttracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.3.0"
+        versionCode = 16
+        versionName = "1.3.1"
         buildConfigField("String", "TMDB_TOKEN", "\"${localProps.getProperty("TMDB_TOKEN", "")}\"")
     }
     signingConfigs {
@@ -56,7 +56,10 @@ android {
         }
         release {
             manifestPlaceholders["appLabel"] = "A-List Tracker"
-            isMinifyEnabled = false
+            // R8 shrinks and optimizes the Play build; Compose runs noticeably smoother with it.
+            // Play gets the mapping file inside the .aab, so crash reports stay readable.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keyProps.getProperty("storeFile") != null) signingConfig = signingConfigs.getByName("release")
         }
     }

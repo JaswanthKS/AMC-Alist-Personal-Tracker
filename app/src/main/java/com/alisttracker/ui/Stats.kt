@@ -69,10 +69,36 @@ fun monthSummary(all: List<Movie>, subs: List<SubPayment>, year: Int, month: Int
     return MonthSummary(yes.size, yes.sumOf { it.total }, subs.filter { it.year == year && it.month == month }.sumOf { it.amount })
 }
 
-/** A-List visits in the last 7 days (today included). */
-fun visitsLast7Days(all: List<Movie>, today: java.time.LocalDate = java.time.LocalDate.now()): Int {
-    val from = today.minusDays(6).toString(); val to = today.toString()
-    return all.count { it.amc && it.alist == "Yes" && it.date >= from && it.date <= to }
+/** The Friday that starts the A-List week [day] is in. AMC's A-List week runs Friday to Thursday and resets every Friday. */
+fun aListWeekStart(day: java.time.LocalDate): java.time.LocalDate =
+    day.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.FRIDAY))
+
+/** One A-List week: tickets already watched and tickets booked for later in the week. Both count toward the limit. */
+data class AListWeek(val start: java.time.LocalDate, val watched: Int, val booked: Int) {
+    val end: java.time.LocalDate get() = start.plusDays(6)
+    val used: Int get() = watched + booked
+}
+
+/**
+ * A-List tickets in the current A-List week (Friday to Thursday), the way AMC counts them: a ticket
+ * booked for later in the week uses one of the week's movies as soon as it is booked.
+ * A visit later today with a showtime still to come counts as booked.
+ */
+fun aListWeek(all: List<Movie>, now: java.time.LocalDateTime = java.time.LocalDateTime.now()): AListWeek {
+    val today = now.toLocalDate()
+    val start = aListWeekStart(today)
+    val from = start.toString(); val to = start.plusDays(6).toString()
+    val inWeek = all.filter { it.amc && it.alist == "Yes" && it.date >= from && it.date <= to }
+    val booked = inWeek.count { m ->
+        val day = runCatching { java.time.LocalDate.parse(m.date) }.getOrNull()
+        when {
+            day == null -> false
+            day.isAfter(today) -> true
+            day.isBefore(today) -> false
+            else -> runCatching { java.time.LocalTime.parse(m.showtime) }.getOrNull()?.isAfter(now.toLocalTime()) == true
+        }
+    }
+    return AListWeek(start, inWeek.size - booked, booked)
 }
 
 /** How many months with a payment recorded earned back at least what the membership cost. */

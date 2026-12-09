@@ -26,4 +26,15 @@ class BillingTest {
         val f = Billing.futureWithPrice(thruDec26, 31.99, d("2026-11-15"))
         assertEquals(listOf(202611, 202612), ym(f))
     }
+
+    @Test fun chargeDayCanBeSet() {
+        val subs = listOf(s(2026, 11))
+        assertEquals(emptyList<Int>(), ym(Billing.missing(subs, 27.99, d("2026-12-14"), 15)))
+        assertEquals(listOf(202612), ym(Billing.missing(subs, 27.99, d("2026-12-15"), 15)))
+    }
+    @Test fun latestChargeForANewAccount() {
+        assertEquals(java.time.YearMonth.of(2026, 11), Billing.lastCharged(d("2026-12-09"), 15))
+        assertEquals(java.time.YearMonth.of(2026, 12), Billing.lastCharged(d("2026-12-09"), 9))
+        assertEquals(java.time.YearMonth.of(2027, 2), Billing.lastCharged(d("2027-02-28"), 31))   // a short month is charged on its last day
+    }
 }

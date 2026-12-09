@@ -15,20 +15,20 @@ class ListsTest {
         Option(OptType.LANGUAGE, "English"), Option(OptType.LANGUAGE, "Telugu"),
         Option(OptType.SWAG, "Poster"))
     private val logged = listOf(
-        Movie(date = "2026-01-01", title = "A", theater = "AMC Newport 11", format = "Prime"),
+        Movie(date = "2026-01-01", title = "A", theater = "AMC Metreon 16", format = "Prime"),
         Movie(date = "2026-01-02", title = "B", theater = "Regal Union Square", format = "RPX", amc = false))
     private fun mv(f: String = "Standard", l: String = "English", t: String = "AMC Empire 25", s: String = "", d3: Boolean = false) =
         Movie(date = "2026-11-15", title = "T", format = f, language = l, theater = t, swag = s, threeD = d3)
 
     @Test fun tidiesTypedText() {
-        assertEquals("AMC Garden State 16", Lists.clean("  AMC   Garden\tState  16 "))
+        assertEquals("AMC River East 21", Lists.clean("  AMC   River\tEast  21 "))
         assertEquals("AMC Kips Bay 15", Lists.clean("AMC\nKips Bay\u0001 15"))
         assertEquals(60, Lists.clean("x".repeat(200)).length)
         assertEquals("", Lists.clean(" \n "))
     }
 
     @Test fun addingToAList() {
-        assertEquals("AMC Garden State 16", Lists.checkNew(OptType.THEATER, " AMC Garden  State 16 ", opts).value)
+        assertEquals("AMC River East 21", Lists.checkNew(OptType.THEATER, " AMC River  East 21 ", opts).value)
         assertEquals(null, Lists.checkNew(OptType.THEATER, "AMC Empire 25", opts).value)       // already there
         assertEquals(null, Lists.checkNew(OptType.FORMAT, "imax", opts).value)                 // same, different case
         assertEquals(null, Lists.checkNew(OptType.FORMAT, " dolby  cinema ", opts).value)
@@ -54,8 +54,8 @@ class ListsTest {
         assertEquals("Standard" to true, n.format to n.threeD)
         n = Lists.normalize(mv(f = "IMAX", d3 = true), opts, logged)
         assertEquals("IMAX" to true, n.format to n.threeD)
-        n = Lists.normalize(mv(f = "prime", t = "amc newport 11"), opts, logged)
-        assertEquals("Prime" to "AMC Newport 11", n.format to n.theater)
+        n = Lists.normalize(mv(f = "prime", t = "amc metreon 16"), opts, logged)
+        assertEquals("Prime" to "AMC Metreon 16", n.format to n.theater)
         n = Lists.normalize(mv(f = "ScreenX", t = "AMC  Kips Bay 15", l = "Korean", s = "Tote Bag"), opts, logged)
         assertEquals(listOf("ScreenX", "AMC Kips Bay 15", "Korean", "Tote Bag"), listOf(n.format, n.theater, n.language, n.swag))
         assertEquals(n, Lists.normalize(n, opts, logged))   // saving twice changes nothing
@@ -69,8 +69,8 @@ class ListsTest {
         assertEquals(false, "RPX" in Lists.forSheet(OptType.FORMAT, opts2, logged))
         val both = logged + Movie(date = "2026-02-01", title = "C", theater = "Regal Union Square", amc = true)
         assertEquals(true, "Regal Union Square" in Lists.forSheet(OptType.THEATER, opts2, both))
-        assertEquals(listOf("AMC Garden State 16"),
-            Lists.newFromSheet(OptType.THEATER, listOf("AMC Empire 25", "amc lincoln square 13", "AMC Garden State 16", " ", "AMC Garden State 16"), opts, emptySet()))
+        assertEquals(listOf("AMC River East 21"),
+            Lists.newFromSheet(OptType.THEATER, listOf("AMC Empire 25", "amc lincoln square 13", "AMC River East 21", " ", "AMC River East 21"), opts, emptySet()))
         assertEquals(listOf("ScreenX"),   // Vistavision was removed in the app earlier, so it stays removed
             Lists.newFromSheet(OptType.FORMAT, listOf("Vistavision", "ScreenX"), opts, setOf(Lists.seenKey(OptType.FORMAT, "Vistavision"))))
     }
