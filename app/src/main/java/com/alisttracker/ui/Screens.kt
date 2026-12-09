@@ -401,9 +401,9 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
         LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (sorted.isEmpty()) item(key = "empty", contentType = "empty") {
                 if (scope == 0) EmptyLog(Icons.Default.Theaters, "No movies yet",
-                    "Log your first A-List movie and it shows up here as a ticket, with what you saved.", "Log a movie", onAdd)
+                    "Log your first A-List movie and it shows up here as a ticket, with what you saved.", "Log a movie", onAction = onAdd)
                 else EmptyLog(Icons.Default.Place, "No other theaters yet",
-                    "Movies at other cinemas land here. Turn off \"AMC theater\" when you log one.", null, onAdd)
+                    "Movies at other cinemas land here. Turn off \"AMC theater\" when you log one.", null, onAction = onAdd)
             } else if (list.isEmpty()) item(key = "nomatch", contentType = "empty") {
                 EmptyLog(Icons.Default.FilterList, "No visits match",
                     if (filtersOn) "Try fewer filters." else "Nothing matches \"${query.trim()}\".",
