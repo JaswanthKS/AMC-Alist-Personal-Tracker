@@ -268,16 +268,23 @@ val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
     }
 }
 
-/** Fills the dropdown lists (theaters, formats, ...) from the Excel "Lists" sheet plus anything already logged. */
+/** The formats AMC sells tickets for. 3D is a tick box on each movie, not a format. */
+val AMC_FORMATS = listOf("Standard", "IMAX", "IMAX 70mm", "70mm", "Dolby Cinema", "Prime", "XL", "Laser at AMC", "ScreenX", "4DX")
+
+/**
+ * A new account's starting lists: AMC's formats, English, and the usual freebies, plus anything already logged.
+ * Theaters start empty because everyone goes to different ones (the welcome sheet asks for them).
+ * Runs only while every list is empty, so an account that has lists (or emptied one on purpose) is never touched.
+ */
 suspend fun seedOptionsIfEmpty(dao: AppDao) {
     if (dao.optionCount() > 0) return
     val movies = dao.allMovies()
     fun mk(type: String, base: List<String>, extra: List<String>) =
         (base + extra).filter { it.isNotBlank() }.distinct().mapIndexed { i, v -> Option(type, v, i) }
     dao.addOptions(
-        mk(OptType.THEATER, listOf("AMC Empire 25", "AMC Lincoln Square 13", "AMC Newport 11", "AMC 34th Street 14"), movies.map { it.theater }) +
-        mk(OptType.FORMAT, listOf("IMAX", "IMAX 70mm", "70mm", "Dolby Cinema", "Prime", "Standard", "XL", "Vistavision"), movies.map { it.format }) +
-        mk(OptType.LANGUAGE, listOf("English", "Telugu", "Tamil", "Hindi", "Japanese"), movies.map { it.language }) +
-        mk(OptType.SWAG, listOf("Poster", "Pin", "Collectible Ticket", "Popcorn Bucket", "Key Chain", "Other"), movies.map { it.swag })
+        mk(OptType.THEATER, emptyList(), movies.map { it.theater }) +
+        mk(OptType.FORMAT, AMC_FORMATS, movies.map { it.format }) +
+        mk(OptType.LANGUAGE, listOf("English"), movies.map { it.language }) +
+        mk(OptType.SWAG, listOf("Poster", "Pin", "Collectible Ticket", "Popcorn Bucket"), movies.map { it.swag })
     )
 }

@@ -4,7 +4,14 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [1.3.1] - Unreleased
 
+### Added
+- **Welcome sheet** on a new account's first start: add the AMC theaters you go to, and your A-List plan's monthly price and charge day. Your latest payment is recorded and the rest follow every month. Skip leaves it all for later.
+- **Charge day**: membership payments are added on your own billing day instead of always the 30th (Stats → Money → Change price or day). Accounts that never set one keep the 30th.
+- An empty Log says so, with a Log a movie button, and a search or filter with no results offers to clear it.
+
 ### Changed
+- **New accounts start with their own lists**: AMC's formats (Standard, IMAX, IMAX 70mm, 70mm, Dolby Cinema, Prime, XL, Laser at AMC, ScreenX, 4DX), English, and the usual freebies, with no theaters until you add yours. Accounts that already have lists are not touched.
+- A new visit's fee starts at the fee of your latest AMC visit rather than a fixed $2.19.
 - **Log a visit:** Save moved to the top, next to the title, so it is always on screen. The sheet now opens inside the app instead of a separate window, so it fits the screen and the keyboard no longer pushes the form up twice.
 - **Filters** are a Material 3 bottom sheet: filter chips for rating, year, format, language and ticket, "Watched in 3D" and "Rewatched movies", Clear all, and a button with the number of matching visits. Drag it down, tap outside or press back to close.
 - **This A-List week** replaces "Last 7 days" on the Log card, the Stats month card and the widget. It counts AMC's real week (Friday to Thursday, resetting every Friday) and includes tickets booked for later in the week, shown as tonal tickets with "booked ahead".

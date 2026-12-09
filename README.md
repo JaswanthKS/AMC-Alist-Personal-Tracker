@@ -40,6 +40,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Add-your-own options**: theaters, formats, languages and swag lists grow as you use them, and the Lists tab shows one list at a time with how often each item is used.
 - **Filters**: a bottom sheet of filter chips for rating, year, format, language, ticket type (A-List / Gift card / Voucher / Paid), 3D and rewatched movies.
 - **This A-List week**: tickets used of the weekly four, counted Friday to Thursday the way AMC does, booked ones included.
+- **Welcome for new accounts**: add your AMC theaters and your plan's price and charge day; new accounts start with AMC's formats, not anyone else's lists.
 - **Other theaters**: visits outside A-List are tracked separately and never counted in A-List savings.
 - **Ratings**: 1–5 stars, saved to your account and in backups.
 - **Concessions**: itemised food and drink spend per visit, and how you paid.

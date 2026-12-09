@@ -82,6 +82,15 @@ internal val Color3D = Color(0xFFE879F9)
 
 internal val money = { v: Double -> String.format(Locale.US, "$%,.2f", v) }
 
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st. */
+internal fun ordinal(n: Int): String = n.toString() + when {
+    n % 100 in 11..13 -> "th"
+    n % 10 == 1 -> "st"
+    n % 10 == 2 -> "nd"
+    n % 10 == 3 -> "rd"
+    else -> "th"
+}
+
 /** Format tag colour; a little deeper on light looks so it stays readable on white. */
 internal fun formatColor(f: String): Color = formatColorBase(f).let { if (Pal.light) androidx.compose.ui.graphics.lerp(it, Color.Black, 0.30f) else it }
 
@@ -178,8 +187,12 @@ private fun AppContent(vm: MainVM) {
             }
         }
         val view = androidx.compose.ui.platform.LocalView.current
+        // First start of a new account (no movies, no theaters once the first sync is done): ask for theaters and plan, once.
+        val firstSyncDone by vm.firstSyncDone.collectAsState()
+        var welcomeDone by remember { mutableStateOf(prefs.getBoolean("welcome_done", false)) }
+        val showWelcome = !welcomeDone && firstSyncDone && movies.isEmpty() && options.none { it.type == OptType.THEATER }
         // a sheet's scrim darkens the status bar, so its icons turn light while one is open
-        val sheetUp = adding || editing != null || logging != null || logState.sheetOpen
+        val sheetUp = adding || editing != null || logging != null || logState.sheetOpen || showWelcome
         val darkIcons = Pal.light && detailId == null && !sheetUp
         SideEffect {
             (view.context as? android.app.Activity)?.window?.let { w ->
@@ -207,7 +220,7 @@ private fun AppContent(vm: MainVM) {
                 modifier = Modifier.fillMaxSize().appBackdrop().nestedScroll(scrollWatcher).statusBarsPadding()
             ) {
                 when (tab) {
-                    0 -> LogScreen("Movie Log", "", movies, watchlist, vm, onLogWatch = { logging = it }, scrollToTop = logTap, onSettings = { showSettings = true }, state = logState) { detailId = it.id }
+                    0 -> LogScreen("Movie Log", "", movies, watchlist, vm, onLogWatch = { logging = it }, scrollToTop = logTap, onSettings = { showSettings = true }, state = logState, onAdd = { adding = true }) { detailId = it.id }
                     1 -> DashboardScreen(movies, subs, options, vm, scrollToTop = statsTap)
                     2 -> RewindScreen(movies, subs, vm, Pal.rewind) { detailId = it.id }
                     else -> ListsScreen(movies, subs, options, vm) { showSettings = true }
@@ -242,8 +255,8 @@ private fun AppContent(vm: MainVM) {
             onDelete = null, onDismiss = { adding = false })
         logging?.let { w ->
             MovieEditor(
-                initial = Movie(date = LocalDate.now().toString(), title = w.title, fee = 2.19, posterPath = w.posterPath,
-                    theater = movies.firstOrNull()?.theater ?: ""),
+                initial = Movie(date = LocalDate.now().toString(), title = w.title, fee = movies.firstOrNull { it.amc }?.fee ?: 0.0, posterPath = w.posterPath,
+                    theater = movies.firstOrNull()?.theater ?: options.firstOrNull { it.type == OptType.THEATER }?.value ?: ""),
                 existing = movies, options = options, search = vm::searchTmdb,
                 onSave = { vm.save(it); vm.removeWatch(w); logging = null; tab = 0 },
                 onDelete = null, onDismiss = { logging = null })
@@ -255,6 +268,11 @@ private fun AppContent(vm: MainVM) {
                 onDelete = { vm.delete(m); editing = null },
                 onDismiss = { editing = null })
         }
+
+        if (showWelcome) WelcomeSheet(
+            onTheaters = { list -> list.forEach { vm.addOption(OptType.THEATER, it) } },
+            onPlan = { price, day -> vm.startMembership(price, day) },
+            onDone = { welcomeDone = true; prefs.edit().putBoolean("welcome_done", true).apply() })
     }
 }
 
@@ -310,7 +328,7 @@ internal fun scopedVisits(movies: List<Movie>, scope: Int): List<Movie> = movies
 private class MonthGroup(val month: String, val visits: List<Movie>, val total: Double)
 
 @Composable
-fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<com.alisttracker.data.WatchItem>, vm: MainVM, onLogWatch: (com.alisttracker.data.WatchItem) -> Unit, scrollToTop: Int = 0, onSettings: () -> Unit = {}, state: LogState = remember { LogState() }, onClick: (Movie) -> Unit) {
+fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<com.alisttracker.data.WatchItem>, vm: MainVM, onLogWatch: (com.alisttracker.data.WatchItem) -> Unit, scrollToTop: Int = 0, onSettings: () -> Unit = {}, state: LogState = remember { LogState() }, onAdd: () -> Unit = {}, onClick: (Movie) -> Unit) {
     val listState = state.listState
     LaunchedEffect(scrollToTop) {
         if (scrollToTop > state.topTaps) { state.topTaps = scrollToTop; listState.animateScrollToItem(0) }
@@ -381,6 +399,16 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
         }
         if (scope == 2) WatchlistPane(watch, vm, onLogWatch) else
         LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (sorted.isEmpty()) item(key = "empty", contentType = "empty") {
+                if (scope == 0) EmptyLog(Icons.Default.Theaters, "No movies yet",
+                    "Log your first A-List movie and it shows up here as a ticket, with what you saved.", "Log a movie", onAdd)
+                else EmptyLog(Icons.Default.Place, "No other theaters yet",
+                    "Movies at other cinemas land here. Turn off \"AMC theater\" when you log one.", null, onAdd)
+            } else if (list.isEmpty()) item(key = "nomatch", contentType = "empty") {
+                EmptyLog(Icons.Default.FilterList, "No visits match",
+                    if (filtersOn) "Try fewer filters." else "Nothing matches \"${query.trim()}\".",
+                    if (filtersOn) "Clear filters" else "Clear search", actionIcon = null) { if (filtersOn) state.clearFilters() else state.query = "" }
+            }
             groups.forEach { g ->
                 item(key = "h${g.month}", contentType = "month") {
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 5.dp), verticalAlignment = Alignment.Bottom) {
@@ -401,6 +429,28 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
                             }
                         }) { onClick(m) }
                 }
+            }
+        }
+    }
+}
+
+/** What the Log shows when it has nothing to list: an icon, a line or two, and one button. */
+@Composable
+private fun EmptyLog(icon: ImageVector, title: String, body: String, action: String?, actionIcon: ImageVector? = Icons.Default.Add, onAction: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(28.dp)).background(Surface1).padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        ShapeIcon(icon, T.primaryContainer, T.onPrimaryContainer, CookieShape, 56.dp)
+        Spacer(Modifier.height(14.dp))
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Text(body, fontSize = 14.sp, color = Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+        if (action != null) {
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onAction, shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary)) {
+                if (actionIcon != null) { Icon(actionIcon, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
+                Text(action, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -781,24 +831,39 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
                 }
             }
             val price by vm.membershipPrice.collectAsState()
+            val billDay by vm.billDay.collectAsState()
             val now = Billing.priceNow(price, subs)
             Spacer(Modifier.height(6.dp))
             Text("Currently paying ${money(now)} / month", color = Ink, fontWeight = FontWeight.Bold)
-            Text("Added automatically on the 30th of each month. A new price only changes months not charged yet.", color = Muted, fontSize = 12.sp)
+            Text("Added automatically on the ${ordinal(billDay)} of each month. A new price only changes months not charged yet.", color = Muted, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { editPrice = true }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("Change price") }
+                Button(onClick = { editPrice = true }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("Change price or day") }
                 OutlinedButton(onClick = { addSub = true }) { Text("Add / edit payment") }
             }
             if (editPrice) {
                 var txt by remember { mutableStateOf(String.format(Locale.US, "%.2f", now)) }
+                var dayTxt by remember { mutableStateOf(billDay.toString()) }
+                val dayOk = dayTxt.toIntOrNull() in 1..31
                 AlertDialog(
                     onDismissRequest = { editPrice = false },
-                    title = { Text("Monthly price") },
-                    text = { OutlinedTextField(txt, { txt = it }, label = { Text("Currently paying") }, singleLine = true) },
+                    title = { Text("Membership") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(txt, { txt = it }, label = { Text("Currently paying") }, singleLine = true,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                            OutlinedTextField(dayTxt, { dayTxt = it.filter { c -> c.isDigit() }.take(2) }, label = { Text("Charged on day (1-31)") }, singleLine = true,
+                                isError = !dayOk,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                        }
+                    },
                     confirmButton = { TextButton(onClick = {
                         val v = txt.replace(",", ".").toDoubleOrNull()
-                        if (v != null && v > 0) { vm.setMembershipPrice(v); editPrice = false }
+                        val d = dayTxt.toIntOrNull()
+                        if (v != null && v > 0 && d != null && d in 1..31) {
+                            if (d != billDay) vm.setBillDay(d)
+                            vm.setMembershipPrice(v); editPrice = false
+                        }
                     }) { Text("Save") } },
                     dismissButton = { TextButton(onClick = { editPrice = false }) { Text("Cancel") } }
                 )
@@ -975,10 +1040,11 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
     var date by remember { mutableStateOf(initial?.date ?: LocalDate.now().toString()) }
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var ticket by remember { mutableStateOf(initial?.ticket?.toString() ?: "") }
-    var fee by remember { mutableStateOf(initial?.fee?.toString() ?: "2.19") }
+    // a new visit starts with the fee of the latest AMC visit (fees differ by city), or empty on a new account
+    var fee by remember { mutableStateOf(initial?.fee?.toString() ?: existing.firstOrNull { it.amc }?.fee?.let { String.format(Locale.US, "%.2f", it) } ?: "") }
     var format by remember { mutableStateOf(initial?.format ?: "Standard") }
     var language by remember { mutableStateOf(initial?.language ?: "English") }
-    var theater by remember { mutableStateOf(initial?.theater ?: existing.firstOrNull()?.theater ?: "") }
+    var theater by remember { mutableStateOf(initial?.theater ?: existing.firstOrNull()?.theater ?: options.firstOrNull { it.type == OptType.THEATER }?.value ?: "") }
     var screen by remember { mutableStateOf(initial?.screen?.toString() ?: "") }
     var showtime by remember { mutableStateOf(initial?.showtime ?: "") }
     var alist by remember { mutableStateOf(initial?.alist ?: "Yes") }

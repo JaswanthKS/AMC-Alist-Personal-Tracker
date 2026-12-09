@@ -4,22 +4,30 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * A-List membership billing: AMC charges on the 30th of every month (the last day of a shorter month).
+ * A-List membership billing: AMC charges on the same day every month, the day you joined (on the last day
+ * of a month that is too short). The day is set by each person; [DAY] is used until they set one.
  *
  * - Months already recorded are never changed by the automatic fill.
  * - A new price only applies to months that have not been charged yet.
  */
 object Billing {
+    /** Charge day when none is set (Jaswanth's account has always used the 30th). */
     const val DAY = 30
-    /** A-List allows this many movies in a 7-day window. */
+    /** A-List allows this many movies a week (Friday to Thursday). */
     const val WEEKLY_LIMIT = 4
     private const val MAX_FILL_MONTHS = 24
 
-    fun dueDate(ym: YearMonth): LocalDate = ym.atDay(minOf(DAY, ym.lengthOfMonth()))
+    fun dueDate(ym: YearMonth, day: Int = DAY): LocalDate = ym.atDay(minOf(day.coerceIn(1, 31), ym.lengthOfMonth()))
 
     /** True once the charge day of that month has arrived (today counts). */
-    fun isCharged(year: Int, month: Int, today: LocalDate): Boolean =
-        !dueDate(YearMonth.of(year, month)).isAfter(today)
+    fun isCharged(year: Int, month: Int, today: LocalDate, day: Int = DAY): Boolean =
+        !dueDate(YearMonth.of(year, month), day).isAfter(today)
+
+    /** The month of the latest charge to have happened by [today]: this month once its charge day has come, otherwise last month. */
+    fun lastCharged(today: LocalDate, day: Int = DAY): YearMonth {
+        val ym = YearMonth.from(today)
+        return if (!dueDate(ym, day).isAfter(today)) ym else ym.minusMonths(1)
+    }
 
     private fun key(year: Int, month: Int) = year * 100 + month
 
@@ -28,14 +36,14 @@ object Billing {
      * Nothing is added when no payment was ever recorded, or the price is not above zero.
      * Gaps before the latest recorded month are left alone (they may be months you really skipped).
      */
-    fun missing(subs: List<SubPayment>, price: Double, today: LocalDate): List<SubPayment> {
+    fun missing(subs: List<SubPayment>, price: Double, today: LocalDate, day: Int = DAY): List<SubPayment> {
         if (price <= 0.0 || subs.isEmpty()) return emptyList()
         val have = subs.map { key(it.year, it.month) }.toSet()
         val latest = subs.maxOf { key(it.year, it.month) }
         var ym = YearMonth.of(latest / 100, latest % 100).plusMonths(1)
         val out = mutableListOf<SubPayment>()
         var n = 0
-        while (n++ < MAX_FILL_MONTHS && !dueDate(ym).isAfter(today)) {
+        while (n++ < MAX_FILL_MONTHS && !dueDate(ym, day).isAfter(today)) {
             if (key(ym.year, ym.monthValue) !in have) out += SubPayment(ym.year, ym.monthValue, price)
             ym = ym.plusMonths(1)
         }
@@ -48,7 +56,7 @@ object Billing {
         else subs.filter { it.amount > 0.0 }.maxByOrNull { key(it.year, it.month) }?.amount ?: 0.0
 
     /** Recorded months not charged yet, with the new price. Months already charged are not included. */
-    fun futureWithPrice(subs: List<SubPayment>, price: Double, today: LocalDate): List<SubPayment> =
-        subs.filter { it.amount > 0.0 && !isCharged(it.year, it.month, today) && it.amount != price }
+    fun futureWithPrice(subs: List<SubPayment>, price: Double, today: LocalDate, day: Int = DAY): List<SubPayment> =
+        subs.filter { it.amount > 0.0 && !isCharged(it.year, it.month, today, day) && it.amount != price }
             .map { it.copy(amount = price) }
 }

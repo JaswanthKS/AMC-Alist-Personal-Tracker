@@ -3,6 +3,7 @@ package com.alisttracker
 import com.alisttracker.data.Movie
 import com.alisttracker.ui.aListWeek
 import com.alisttracker.ui.aListWeekStart
+import com.alisttracker.ui.ordinal
 import com.alisttracker.ui.rewatchIds
 import com.alisttracker.ui.weekLine
 import org.junit.Assert.assertEquals
@@ -59,5 +60,10 @@ class WeekAndRewatchTest {
         val third = visit("2026-09-30", "The Odyssey")
         val once = visit("2026-12-10", "Behemoth!")
         assertEquals(setOf(first.id, second.id, third.id), rewatchIds(listOf(first, second, third, once)))
+    }
+
+    @Test fun chargeDayOrdinals() {
+        assertEquals(listOf("1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "30th", "31st"),
+            listOf(1, 2, 3, 4, 11, 12, 13, 21, 22, 30, 31).map { ordinal(it) })
     }
 }

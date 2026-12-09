@@ -198,15 +198,20 @@ class CloudSync(
         override suspend fun remove(id: String) = dao.deleteWatchAt(id.toInt())
     }
 
-    /** A few settings that should follow the person: membership price, chosen posters and the background gradient. */
-    private val prefs = object : Coll("alist_prefs", "membership_price:D,custom_posters:S,gradient:L") {
+    /**
+     * A few settings that should follow the person: membership price and charge day, chosen posters and the
+     * background gradient. A charge day of 0 means not set (an account from before 1.3.1 reads as 0).
+     */
+    private val prefs = object : Coll("alist_prefs", "membership_price:D,custom_posters:S,gradient:L,bill_day:L") {
         override suspend fun local(): Map<String, Map<String, Any?>> = mapOf("main" to mapOf<String, Any?>(
             "membership_price" to settings.getFloat("membership_price", 0f).toDouble(),
             "custom_posters" to (settings.getString("custom_posters", "{}") ?: "{}"),
-            "gradient" to settings.getInt("gradient", 0).toLong()))
+            "gradient" to settings.getInt("gradient", 0).toLong(),
+            "bill_day" to settings.getInt("bill_day", 0).toLong()))
         override suspend fun write(id: String, f: Map<String, Any?>) {
             settings.edit().putFloat("membership_price", (f["membership_price"] as Double).toFloat())
-                .putString("custom_posters", f["custom_posters"] as String).putInt("gradient", (f["gradient"] as Long).toInt()).apply()
+                .putString("custom_posters", f["custom_posters"] as String).putInt("gradient", (f["gradient"] as Long).toInt())
+                .putInt("bill_day", (f["bill_day"] as Long).toInt()).apply()
             onPrefsApplied()
         }
         override suspend fun remove(id: String) {}
