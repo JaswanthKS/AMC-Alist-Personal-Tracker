@@ -95,12 +95,23 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     init {
         ReleaseReminders.schedule(app)
         viewModelScope.launch {
+            var wasSignedIn = false
             Auth.user.collect { u ->
                 user.value = u
                 if (u != null) {
+                    wasSignedIn = true
                     cloud.start(u.uid)
                     fetchPosters()   // every start: fill in any poster that is still missing (no-op when none are)
-                } else cloud.stop()
+                } else {
+                    cloud.stop()
+                    if (wasSignedIn) {
+                        // just signed out: forget that account's plan, and wait for the next account's own first sync
+                        wasSignedIn = false
+                        firstSyncDone.value = false
+                        membershipPrice.value = billPrefs.getFloat("membership_price", 0f).toDouble()
+                        billDay.value = storedBillDay()
+                    }
+                }
             }
         }
     }

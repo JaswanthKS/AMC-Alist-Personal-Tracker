@@ -362,6 +362,10 @@ class CloudSync(
     private suspend fun wipeLocal() {
         dao.deleteAllMovies(); dao.deleteAllSubs(); dao.deleteAllOptions(); dao.deleteAllWatch()
         store.edit().clear().apply()
+        // The account's own settings go too, so the next account on this phone starts clean (and never uploads them
+        // as its own); they come back from the cloud at the next sign-in. The phone's look (theme, sky) stays.
+        settings.edit().remove("membership_price").remove("bill_day").remove("custom_posters").remove("gradient")
+            .remove("welcome_done").apply()
         runCatching { MonthWidget.refresh(app) }
     }
 
