@@ -247,6 +247,7 @@ private fun AppContent(vm: MainVM) {
         if (showSettings) SettingsScreen(
             vm = vm, movieCount = movies.size,
             onRefetch = { vm.refetchAll() },
+            onOpenLists = { showSettings = false; tab = 3 },
             onBack = { showSettings = false })
 
         if (adding) MovieEditor(
@@ -834,46 +835,72 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
             val billDay by vm.billDay.collectAsState()
             val now = Billing.priceNow(price, subs)
             Spacer(Modifier.height(6.dp))
-            Text("Currently paying ${money(now)} / month", color = Ink, fontWeight = FontWeight.Bold)
-            Text("Added automatically on the ${ordinal(billDay)} of each month. A new price only changes months not charged yet.", color = Muted, fontSize = 12.sp)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { editPrice = true }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("Change price or day") }
-                OutlinedButton(onClick = { addSub = true }) { Text("Add / edit payment") }
+            if (now <= 0.0 && subs.isEmpty()) {
+                // nothing set yet (the welcome sheet was skipped): one button to set it up
+                Text("No plan set up yet", color = Ink, fontWeight = FontWeight.Bold)
+                Text("Add your monthly price and the day AMC charges you, and a payment is added for you every month.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                Button(onClick = { editPrice = true }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("Set up plan") }
+            } else {
+                Text("Currently paying ${money(now)} / month", color = Ink, fontWeight = FontWeight.Bold)
+                Text("Added automatically on the ${ordinal(billDay)} of each month. A new price only changes months not charged yet.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { editPrice = true }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("Change price or day") }
+                    OutlinedButton(onClick = { addSub = true }) { Text("Add / edit payment") }
+                }
             }
-            if (editPrice) {
-                var txt by remember { mutableStateOf(String.format(Locale.US, "%.2f", now)) }
-                var dayTxt by remember { mutableStateOf(billDay.toString()) }
-                val dayOk = dayTxt.toIntOrNull() in 1..31
-                AlertDialog(
-                    onDismissRequest = { editPrice = false },
-                    title = { Text("Membership") },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(txt, { txt = it }, label = { Text("Currently paying") }, singleLine = true,
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
-                            OutlinedTextField(dayTxt, { dayTxt = it.filter { c -> c.isDigit() }.take(2) }, label = { Text("Charged on day (1-31)") }, singleLine = true,
-                                isError = !dayOk,
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
-                        }
-                    },
-                    confirmButton = { TextButton(onClick = {
-                        val v = txt.replace(",", ".").toDoubleOrNull()
-                        val d = dayTxt.toIntOrNull()
-                        if (v != null && v > 0 && d != null && d in 1..31) {
-                            if (d != billDay) vm.setBillDay(d)
-                            vm.setMembershipPrice(v); editPrice = false
-                        }
-                    }) { Text("Save") } },
-                    dismissButton = { TextButton(onClick = { editPrice = false }) { Text("Cancel") } }
-                )
-            }
+            if (editPrice) PlanDialog(vm, subs) { editPrice = false }
         }
         }
         Spacer(Modifier.height(110.dp))
     }
     }
     if (addSub) SubDialog(onSave = { vm.saveSub(it); addSub = false }, onDismiss = { addSub = false })
+}
+
+/**
+ * The A-List plan: monthly price and the day AMC charges it. Used on Stats → Money and in Settings.
+ * On an account with no payments yet, saving also records the latest charge, so the monthly ones follow by themselves.
+ */
+@Composable
+internal fun PlanDialog(vm: MainVM, subs: List<SubPayment>, onDismiss: () -> Unit) {
+    val price by vm.membershipPrice.collectAsState()
+    val billDay by vm.billDay.collectAsState()
+    val now = Billing.priceNow(price, subs)
+    val firstTime = now <= 0.0 && subs.isEmpty()
+    var txt by remember { mutableStateOf(if (firstTime) "" else String.format(Locale.US, "%.2f", now)) }
+    var dayTxt by remember { mutableStateOf(if (firstTime) "" else billDay.toString()) }
+    val v = txt.replace(",", ".").toDoubleOrNull()
+    val d = dayTxt.toIntOrNull()
+    val priceOk = v != null && v > 0
+    val dayOk = d != null && d in 1..31
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (firstTime) "Set up your plan" else "Your plan") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(txt, { txt = it.take(8) }, label = { Text("Monthly price $") }, singleLine = true,
+                    isError = txt.isNotEmpty() && !priceOk,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                OutlinedTextField(dayTxt, { dayTxt = it.filter { c -> c.isDigit() }.take(2) }, label = { Text("Charged on day (1-31)") }, singleLine = true,
+                    isError = dayTxt.isNotEmpty() && !dayOk,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                Text(
+                    if (subs.isEmpty()) "Both are in the AMC app under your A-List membership. Your latest payment is recorded now, then one is added every month on that day."
+                    else "A new price only changes months not charged yet.",
+                    fontSize = 12.sp, color = Muted)
+            }
+        },
+        confirmButton = { TextButton(enabled = priceOk && dayOk, onClick = {
+            if (v != null && d != null && priceOk && dayOk) {
+                if (d != billDay) vm.setBillDay(d)
+                vm.setMembershipPrice(v)
+                onDismiss()
+            }
+        }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 /** One page of the Stats tab; only the page that is selected is shown. */

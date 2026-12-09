@@ -7,6 +7,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 - **Welcome sheet** on a new account's first start: add the AMC theaters you go to, and your A-List plan's monthly price and charge day. Your latest payment is recorded and the rest follow every month. Skip leaves it all for later.
 - **Charge day**: membership payments are added on your own billing day instead of always the 30th (Stats → Money → Change price or day). Accounts that never set one keep the 30th.
+- **Settings → Your A-List**: your plan (price and charge day) and a shortcut to your theaters on the Lists tab, for anyone who skipped the welcome sheet. Setting a plan on an account with no payments records the latest one, so the monthly payments start.
 - An empty Log says so, with a Log a movie button, and a search or filter with no results offers to clear it.
 
 ### Changed

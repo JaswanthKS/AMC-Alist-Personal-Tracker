@@ -135,17 +135,11 @@ class MainVM(app: Application) : AndroidViewModel(app) {
      * From the welcome sheet: the plan's price and charge day. On an account with no payments yet it records the
      * latest charge, so the monthly payments carry on from there by themselves.
      */
-    fun startMembership(price: Double, day: Int) = viewModelScope.launch {
-        if (price <= 0.0 || day !in 1..31) return@launch
-        membershipPrice.value = price
+    fun startMembership(price: Double, day: Int) {
+        if (price <= 0.0 || day !in 1..31) return
         billDay.value = day
-        billPrefs.edit().putFloat("membership_price", price.toFloat()).putInt("bill_day", day).apply()
-        if (dao.allSubs().isEmpty()) {
-            val ym = Billing.lastCharged(java.time.LocalDate.now(), day)
-            dao.upsertSubs(listOf(SubPayment(ym.year, ym.monthValue, price)))
-        }
-        cloud.poke()
-        MonthWidget.refresh(getApplication())
+        billPrefs.edit().putInt("bill_day", day).apply()
+        setMembershipPrice(price)
     }
 
     /** Adds every month that has been charged but is not recorded yet. Never changes a month already recorded. */
@@ -161,6 +155,11 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         if (price <= 0.0) return@launch
         membershipPrice.value = price
         billPrefs.edit().putFloat("membership_price", price.toFloat()).apply()
+        // no payment recorded yet (a new account): record the latest charge, so the monthly fill has somewhere to start
+        if (dao.allSubs().isEmpty()) {
+            val ym = Billing.lastCharged(java.time.LocalDate.now(), billDay.value)
+            dao.upsertSubs(listOf(SubPayment(ym.year, ym.monthValue, price)))
+        }
         cloud.poke()
         val ahead = Billing.futureWithPrice(dao.allSubs(), price, java.time.LocalDate.now(), billDay.value)
         if (ahead.isNotEmpty()) dao.upsertSubs(ahead)

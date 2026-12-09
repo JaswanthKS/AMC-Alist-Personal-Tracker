@@ -89,7 +89,7 @@ internal fun WelcomeSheet(onTheaters: (List<String>) -> Unit, onPlan: (price: Do
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Two quick things so your numbers are right from your first movie. You can change both later.", color = Muted, fontSize = 14.sp)
+            Text("Two quick things so your numbers are right from your first movie. Both can be changed later in Settings.", color = Muted, fontSize = 14.sp)
 
             // ---- the theaters they go to ----
             Text("Your AMC theaters", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
