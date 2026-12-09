@@ -159,6 +159,7 @@ private fun AppContent(vm: MainVM) {
         var detailId by remember { mutableStateOf<Long?>(null) }
         var adding by remember { mutableStateOf(false) }
         var showSettings by remember { mutableStateOf(false) }
+        val logState = remember { LogState() }
         val appCtx = LocalContext.current
         val scope = rememberCoroutineScope()
         val prefs = remember { appCtx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
@@ -177,7 +178,9 @@ private fun AppContent(vm: MainVM) {
             }
         }
         val view = androidx.compose.ui.platform.LocalView.current
-        val darkIcons = Pal.light && detailId == null
+        // a sheet's scrim darkens the status bar, so its icons turn light while one is open
+        val sheetUp = adding || editing != null || logging != null || logState.sheetOpen
+        val darkIcons = Pal.light && detailId == null && !sheetUp
         SideEffect {
             (view.context as? android.app.Activity)?.window?.let { w ->
                 androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
@@ -204,7 +207,7 @@ private fun AppContent(vm: MainVM) {
                 modifier = Modifier.fillMaxSize().appBackdrop().nestedScroll(scrollWatcher).statusBarsPadding()
             ) {
                 when (tab) {
-                    0 -> LogScreen("Movie Log", "", movies, watchlist, vm, onLogWatch = { logging = it }, scrollToTop = logTap, onSettings = { showSettings = true }) { detailId = it.id }
+                    0 -> LogScreen("Movie Log", "", movies, watchlist, vm, onLogWatch = { logging = it }, scrollToTop = logTap, onSettings = { showSettings = true }, state = logState) { detailId = it.id }
                     1 -> DashboardScreen(movies, subs, options, vm, scrollToTop = statsTap)
                     2 -> RewindScreen(movies, subs, vm, Pal.rewind) { detailId = it.id }
                     else -> ListsScreen(movies, subs, options, vm) { showSettings = true }
@@ -225,6 +228,8 @@ private fun AppContent(vm: MainVM) {
                 onEdit = { editing = detail },
                 onDelete = { vm.delete(detail); detailId = null })
         }
+
+        if (logState.sheetOpen && tab == 0) FilterSheet(logState, movies)
 
         if (showSettings) SettingsScreen(
             vm = vm, movieCount = movies.size,
@@ -253,44 +258,80 @@ private fun AppContent(vm: MainVM) {
     }
 }
 
-@Composable
-fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<com.alisttracker.data.WatchItem>, vm: MainVM, onLogWatch: (com.alisttracker.data.WatchItem) -> Unit, scrollToTop: Int = 0, onSettings: () -> Unit = {}, onClick: (Movie) -> Unit) {
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    LaunchedEffect(scrollToTop) { if (scrollToTop > 0) listState.animateScrollToItem(0) }
-    var query by remember { mutableStateOf("") }
-    var scope by remember { mutableStateOf(0) }   // 0 = AMC, 1 = other theaters, 2 = watchlist
-    var fFormat by remember { mutableStateOf<String?>(null) }
-    var fYear by remember { mutableStateOf<String?>(null) }
-    var f3d by remember { mutableStateOf(false) }
-    var fRating by remember { mutableStateOf<Int?>(null) }   // null = any, 0 = unrated, 1..5 = exactly that many stars
-    var fLang by remember { mutableStateOf<String?>(null) }
-    var fAlist by remember { mutableStateOf<String?>(null) }   // Yes / Gift Card / Voucher / No
-    var fRewatch by remember { mutableStateOf(false) }   // only repeat visits (2nd watch onward), never the first
-    val listScope = rememberCoroutineScope()
-    fun clearFilters() { fFormat = null; fYear = null; f3d = false; fRating = null; fLang = null; fAlist = null; fRewatch = false }
-    // Tapping a tag on a movie card filters the log by it; tapping the same tag again clears it.
-    fun tagFilter(apply: () -> Unit) { apply(); listScope.launch { listState.scrollToItem(0) } }
-    var showFilters by remember { mutableStateOf(false) }
-    val amcCount = movies.count { it.amc }
-    val scoped = remember(movies, scope) { movies.filter { it.amc == (scope == 0) } }
-    val sorted = remember(scoped) { scoped.latestFirst() }
-    val repeatIds = remember(movies) { rewatchIds(movies) }
-    val exactFormat = remember(sorted, query) { sorted.map { it.format }.firstOrNull { it.equals(query.trim(), true) } }
-    val formatChoices = remember(sorted) { sorted.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
-    val langChoices = remember(sorted) { sorted.groupingBy { it.language.ifBlank { "English" } }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
-    val yearChoices = remember(sorted) { sorted.map { it.date.take(4) }.distinct().sortedDescending() }
-    val filterCount = listOfNotNull(fFormat, fYear, fRating, fLang, fAlist).size + (if (f3d) 1 else 0) + (if (fRewatch) 1 else 0)
-    val filtersOn = filterCount > 0
-    val list = sorted.filter {
-        (fFormat == null || it.format.ifBlank { "Standard" } == fFormat) && (fYear == null || it.date.startsWith(fYear!!)) &&
-        (!f3d || it.threeD) && (fRating == null || it.rating == fRating) &&
-        (fLang == null || it.language.ifBlank { "English" } == fLang) && (fAlist == null || it.alist == fAlist) &&
-        (!fRewatch || it.id in repeatIds)
-    }.filter {
-        query.isBlank() || (it.threeD && query.trim().equals("3d", true)) || it.title.contains(query, true) || it.theater.contains(query, true) ||
-            (if (exactFormat != null) it.format.equals(exactFormat, true) else it.format.contains(query, true))
+/**
+ * What the Log shows: AMC / Other / Watchlist, the search and the filters. It lives above the Log (in
+ * AppContent) so the filter sheet can open over the whole app, and the choice survives a trip to Stats.
+ */
+@Stable
+class LogState {
+    var scope by mutableIntStateOf(0)   // 0 = AMC, 1 = other theaters, 2 = watchlist
+    var query by mutableStateOf("")
+    var format by mutableStateOf<String?>(null)
+    var year by mutableStateOf<String?>(null)
+    var threeD by mutableStateOf(false)
+    var rating by mutableStateOf<Int?>(null)   // null = any, 0 = unrated, 1..5 = exactly that many stars
+    var lang by mutableStateOf<String?>(null)
+    var alist by mutableStateOf<String?>(null)   // Yes / Gift Card / Voucher / No
+    var rewatch by mutableStateOf(false)   // only movies seen more than once, every visit of them
+    var sheetOpen by mutableStateOf(false)
+    /** The Log's scroll position, kept here so coming back from Stats or Rewind lands where you were. */
+    val listState = androidx.compose.foundation.lazy.LazyListState()
+    /** The filters the list was last shown with; a change scrolls the list back to the top. */
+    internal var shownWith: List<Any?>? = null
+    /** How many Log-tab taps have already scrolled the list to the top. */
+    internal var topTaps = 0
+
+    val filterCount: Int
+        get() = listOfNotNull(format, year, rating, lang, alist).size + (if (threeD) 1 else 0) + (if (rewatch) 1 else 0)
+
+    fun clearFilters() { format = null; year = null; threeD = false; rating = null; lang = null; alist = null; rewatch = false }
+
+    /** [sorted] (one scope, newest first) through the filters and the search. */
+    fun visible(sorted: List<Movie>, rewatched: Set<Long>): List<Movie> {
+        val f = format; val y = year; val d3 = threeD; val r = rating; val l = lang; val a = alist; val rw = rewatch
+        val q = query.trim()
+        val exactFormat = if (q.isEmpty()) null else sorted.firstOrNull { it.format.equals(q, true) }?.format
+        return sorted.filter {
+            (f == null || it.format.ifBlank { "Standard" } == f) && (y == null || it.date.startsWith(y)) &&
+                (!d3 || it.threeD) && (r == null || it.rating == r) &&
+                (l == null || it.language.ifBlank { "English" } == l) && (a == null || it.alist == a) &&
+                (!rw || it.id in rewatched) &&
+                (q.isEmpty() || (it.threeD && q.equals("3d", true)) || it.title.contains(q, true) || it.theater.contains(q, true) ||
+                    (if (exactFormat != null) it.format.equals(exactFormat, true) else it.format.contains(q, true)))
+        }
     }
-    val grouped = list.groupBy { monthKey(it.date) }
+}
+
+/** One scope of the Log (AMC when [scope] is 0, other theaters otherwise), newest first. */
+internal fun scopedVisits(movies: List<Movie>, scope: Int): List<Movie> = movies.filter { it.amc == (scope == 0) }.latestFirst()
+
+/** A month of the Log, with its total worked out once rather than on every frame. */
+@Immutable
+private class MonthGroup(val month: String, val visits: List<Movie>, val total: Double)
+
+@Composable
+fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<com.alisttracker.data.WatchItem>, vm: MainVM, onLogWatch: (com.alisttracker.data.WatchItem) -> Unit, scrollToTop: Int = 0, onSettings: () -> Unit = {}, state: LogState = remember { LogState() }, onClick: (Movie) -> Unit) {
+    val listState = state.listState
+    LaunchedEffect(scrollToTop) {
+        if (scrollToTop > state.topTaps) { state.topTaps = scrollToTop; listState.animateScrollToItem(0) }
+    }
+    // a new filter (from the sheet or a tapped tag) starts the list from the top; coming back to the Log doesn't
+    val filterKey = listOf(state.format, state.year, state.threeD, state.rating, state.lang, state.alist, state.rewatch)
+    LaunchedEffect(filterKey) {
+        val before = state.shownWith
+        state.shownWith = filterKey
+        if (before != null && before != filterKey && listState.firstVisibleItemIndex > 0) listState.scrollToItem(0)
+    }
+    val scope = state.scope
+    val amcCount = remember(movies) { movies.count { it.amc } }
+    val sorted = remember(movies, scope) { scopedVisits(movies, scope) }
+    val repeatIds = remember(movies) { rewatchIds(movies) }
+    // worked out again only when the visits, the search or a filter change
+    val list by remember(sorted, repeatIds) { derivedStateOf { state.visible(sorted, repeatIds) } }
+    val groups = remember(list) { list.groupBy { monthKey(it.date) }.map { (month, v) -> MonthGroup(month, v, v.sumOf { it.total }) } }
+    val filterCount = state.filterCount
+    val filtersOn = filterCount > 0
+    val query = state.query
     val subs by vm.subs.collectAsState()
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
@@ -312,16 +353,16 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
             Spacer(Modifier.height(12.dp))
             ConnectedButtonGroup(
                 listOf("AMC · $amcCount", "Other · ${movies.size - amcCount}", "Watchlist · ${watch.size}"),
-                scope, { scope = it }, fontSize = 13)
+                scope, { state.scope = it }, fontSize = 13)
             if (scope != 2) {
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        query, { query = it }, singleLine = true,
+                        query, { state.query = it }, singleLine = true,
                         placeholder = { Text("Search title, theater or format", color = Muted, maxLines = 1) },
                         leadingIcon = { Icon(Icons.Default.Search, null, tint = Muted) },
                         trailingIcon = if (query.isNotEmpty()) {
-                            { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search", tint = Muted) } }
+                            { IconButton(onClick = { state.query = "" }) { Icon(Icons.Default.Close, "Clear search", tint = Muted) } }
                         } else null,
                         shape = RoundedCornerShape(28.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -329,71 +370,88 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
                             focusedBorderColor = T.primary, unfocusedBorderColor = Color.Transparent),
                         modifier = Modifier.weight(1f)
                     )
-                    FilterButton(filterCount) { showFilters = true }
+                    FilterButton(filterCount) { state.sheetOpen = true }
                 }
                 if (filtersOn || query.isNotBlank()) Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${list.size} of ${sorted.size} shown", fontSize = 12.sp, color = Muted, modifier = Modifier.weight(1f))
                     if (filtersOn) Text("Clear filters", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = T.primary,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { clearFilters() }.padding(horizontal = 10.dp, vertical = 6.dp))
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { state.clearFilters() }.padding(horizontal = 10.dp, vertical = 6.dp))
                 }
             }
         }
-        if (showFilters) FiltersDialog(fRating, yearChoices, fYear, formatChoices, fFormat, f3d, langChoices, fLang, fAlist, fRewatch,
-            { fRating = it }, { fYear = it }, { fFormat = it }, { f3d = it }, { fLang = it }, { fAlist = it }, { fRewatch = it }, { clearFilters() }, { showFilters = false })
         if (scope == 2) WatchlistPane(watch, vm, onLogWatch) else
         LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            grouped.forEach { (month, items) ->
-                item(key = "h$month") {
+            groups.forEach { g ->
+                item(key = "h${g.month}", contentType = "month") {
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 5.dp), verticalAlignment = Alignment.Bottom) {
-                        Text(month, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Ink)
+                        Text(g.month, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Ink)
                         Spacer(Modifier.weight(1f))
-                        Text("${items.size} movie${if (items.size == 1) "" else "s"} · ${money(items.sumOf { it.total })}", fontSize = 12.sp, color = Muted)
+                        Text("${g.visits.size} movie${if (g.visits.size == 1) "" else "s"} · ${money(g.total)}", fontSize = 12.sp, color = Muted)
                     }
                 }
-                itemsIndexed(items, key = { _, m -> m.id }) { i, m -> MovieRow(m, m.id in repeatIds, segmentShape(i, items.size),
-                    onTag = { tag ->
-                        tagFilter {
+                itemsIndexed(g.visits, key = { _, m -> m.id }, contentType = { _, _ -> "visit" }) { i, m ->
+                    MovieRow(m, m.id in repeatIds, segmentShape(i, g.visits.size),
+                        // tapping a tag filters the log by it; tapping the same tag again clears it
+                        onTag = { tag ->
                             when (tag) {
-                                TAG_REWATCH -> fRewatch = !fRewatch
-                                TAG_3D -> f3d = !f3d
-                                TAG_FORMAT -> { val f = m.format.ifBlank { "Standard" }; fFormat = if (fFormat == f) null else f }
-                                TAG_LANGUAGE -> { val l = m.language.ifBlank { "English" }; fLang = if (fLang == l) null else l }
+                                TAG_REWATCH -> state.rewatch = !state.rewatch
+                                TAG_3D -> state.threeD = !state.threeD
+                                TAG_FORMAT -> { val f = m.format.ifBlank { "Standard" }; state.format = if (state.format == f) null else f }
+                                TAG_LANGUAGE -> { val l = m.language.ifBlank { "English" }; state.lang = if (state.lang == l) null else l }
                             }
-                        }
-                    }) { onClick(m) } }
+                        }) { onClick(m) }
+                }
             }
         }
     }
 }
 
-/** The last 7 days of A-List use as a headline card, and whether this month has paid for itself. */
+private val weekDayFmt = DateTimeFormatter.ofPattern("MMM d", Locale.US)
+
+/** "Dec 4 – 10 · 3 booked ahead · resets Fri" */
+internal fun weekLine(w: AListWeek): String {
+    val range = if (w.start.month == w.end.month) "${w.start.format(weekDayFmt)} – ${w.end.dayOfMonth}"
+        else "${w.start.format(weekDayFmt)} – ${w.end.format(weekDayFmt)}"
+    return listOfNotNull(range, if (w.booked > 0) "${w.booked} booked ahead" else null, "resets Fri").joinToString(" · ")
+}
+
+/**
+ * This A-List week as a headline card: AMC's week runs Friday to Thursday, and tickets booked for later in
+ * the week count as soon as they are logged, as they do on AMC's side. Below it, whether this month has paid for itself.
+ */
 @Composable
 private fun WeekCard(movies: List<Movie>, subs: List<SubPayment>) {
-    val used = visitsLast7Days(movies)
+    val today = LocalDate.now()
+    val week = remember(movies, today) { aListWeek(movies) }
     val limit = Billing.WEEKLY_LIMIT
-    val now = LocalDate.now()
-    val ms = remember(movies, subs) { monthSummary(movies, subs, now.year, now.monthValue) }
+    val ms = remember(movies, subs, today) { monthSummary(movies, subs, today.year, today.monthValue) }
     val ink = T.onPrimaryContainer
     HeroCard(padding = PaddingValues(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Last 7 days", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ink.copy(alpha = 0.85f))
+                Text("This A-List week", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ink.copy(alpha = 0.85f))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("$used", fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = ink, lineHeight = 38.sp)
+                    Text("${week.used}", fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = ink, lineHeight = 38.sp)
                     Text(" of $limit used", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(bottom = 5.dp))
                 }
             }
+            // watched: filled ticket · booked for later this week: tonal ticket · still free: empty ring
             val shapes = listOf(CookieShape, CloverShape, SunnyShape, SquircleShape)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(limit.coerceAtMost(6)) { i ->
-                    if (i < used) ShapeIcon(Icons.Default.ConfirmationNumber, T.primary, T.onPrimary, shapes[i % shapes.size], 36.dp)
-                    else Box(Modifier.size(36.dp).border(2.dp, ink.copy(alpha = 0.4f), CircleShape))
+                    when {
+                        i < week.watched -> ShapeIcon(Icons.Default.ConfirmationNumber, T.primary, T.onPrimary, shapes[i % shapes.size], 36.dp)
+                        i < week.used -> ShapeIcon(Icons.Default.ConfirmationNumber, ink.copy(alpha = 0.16f), ink, shapes[i % shapes.size], 36.dp)
+                        else -> Box(Modifier.size(36.dp).border(2.dp, ink.copy(alpha = 0.4f), CircleShape))
+                    }
                 }
             }
         }
+        Text(weekLine(week), fontSize = 12.sp, color = ink.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp))
         if (ms.cost > 0) {
             Spacer(Modifier.height(10.dp))
-            val month = now.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.US)
+            val month = today.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.US)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.clip(RoundedCornerShape(16.dp)).background(Bg.copy(alpha = 0.33f)).padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -445,9 +503,16 @@ const val TAG_3D = "3d"
 const val TAG_REWATCH = "rewatch"
 const val TAG_LANGUAGE = "language"
 
+/** The price stub on the right of a ticket, and the torn edge between it and the rest. */
+private val StubWidth = 78.dp
+private val EdgeWidth = 18.dp
+
 /**
  * One visit as a ticket: poster, title, when and where, tags, then a torn edge (dashed line with
  * notches) and the price stub with the rating. [onTag] makes the tags tappable (the Log filters by them).
+ *
+ * The torn edge is drawn behind the row rather than laid out as a full-height column, so a row is measured
+ * once (no intrinsic-height pass), which keeps scrolling the Log smooth.
  */
 @Composable
 fun MovieRow(m: Movie, rewatch: Boolean = false, shape: Shape = RoundedCornerShape(24.dp), onTag: ((String) -> Unit)? = null, onClick: () -> Unit) {
@@ -455,23 +520,35 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, shape: Shape = RoundedCornerSha
     val notch = Bg
     val dash = Hair
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(Surface1).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().clip(shape).background(Surface1).clickable(onClick = onClick)
+            .drawBehind {
+                // the torn edge of the ticket: a dashed line with a notch at each end
+                val x = size.width - StubWidth.toPx() - EdgeWidth.toPx() / 2f
+                val inset = 12.dp.toPx()
+                drawLine(dash, Offset(x, inset), Offset(x, size.height - inset), strokeWidth = 1.5.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
+                drawCircle(notch, 9.dp.toPx(), Offset(x, 0f))
+                drawCircle(notch, 9.dp.toPx(), Offset(x, size.height))
+            }
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp).width(60.dp).heightIn(min = 88.dp).fillMaxHeight()
+            Modifier.padding(start = 12.dp).size(width = 60.dp, height = 90.dp)
                 .clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = 0.25f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Default.Theaters, null, tint = accent.copy(alpha = 0.7f))
             if (m.posterPath.isNotBlank() && m.posterPath != "-") {
                 AsyncImage(
-                    model = "https://image.tmdb.org/t/p/w342${m.posterPath}",
+                    // w185 is plenty for a 60 dp thumbnail and a fraction of the download and memory of w342
+                    model = "https://image.tmdb.org/t/p/w185${m.posterPath}",
                     contentDescription = m.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize())
             }
         }
-        Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
             Text(m.title, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             val whenLine = listOfNotNull(prettyDate(m.date), m.showtime.ifBlank { null }?.let { prettyTime(it) }).joinToString(" · ")
@@ -486,16 +563,8 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, shape: Shape = RoundedCornerSha
                 if (m.language.isNotBlank() && m.language != "English") Chip(m.language, Orange, onTag?.let { tap -> { tap(TAG_LANGUAGE) } })
             }
         }
-        // the torn edge of the ticket: a dashed line with a notch at each end
-        Box(Modifier.width(18.dp).fillMaxHeight().drawBehind {
-            val x = size.width / 2f
-            val inset = 12.dp.toPx()
-            drawLine(dash, Offset(x, inset), Offset(x, size.height - inset), strokeWidth = 1.5.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
-            drawCircle(notch, 9.dp.toPx(), Offset(x, 0f))
-            drawCircle(notch, 9.dp.toPx(), Offset(x, size.height))
-        })
-        Column(Modifier.width(78.dp).fillMaxHeight().padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Spacer(Modifier.width(EdgeWidth))
+        Column(Modifier.width(StubWidth).padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(money(m.total), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Ink, maxLines = 1)
             if (m.rating > 0) Text("★".repeat(m.rating), fontSize = 12.sp, color = Gold, modifier = Modifier.padding(top = 4.dp))
         }
@@ -627,8 +696,8 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
                     else "${money(ms.cost - ms.value)} of tickets to go to cover the membership.",
                     color = InkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
                 if (total > 0) Text("$won of $total months earned back the membership", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
-                val wk = visitsLast7Days(movies)
-                Text("Last 7 days: $wk of ${Billing.WEEKLY_LIMIT} A-List movies used", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                val wk = aListWeek(movies)
+                Text("This A-List week (Fri to Thu): ${wk.used} of ${Billing.WEEKLY_LIMIT} movies used", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
             }
         }
 
@@ -939,18 +1008,19 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
     val theaters = opt(OptType.THEATER, existing.map { it.theater })
     val swagOpts = opt(OptType.SWAG, existing.map { it.swag })
 
-    fun save() {
-        if (title.isBlank()) return
-        runCatching { LocalDate.parse(date) }.getOrNull() ?: return
+    /** The visit as filled in, or null while it can't be saved yet (no title, or a broken date). */
+    fun build(): Movie? {
+        if (title.isBlank()) return null
+        runCatching { LocalDate.parse(date) }.getOrNull() ?: return null
         val savedConc = if (concBought) concRows.map { it.toItem() }.filter { it.price > 0 } else emptyList()
-        onSave(Movie(
+        return Movie(
             id = initial?.id ?: 0, date = date, title = title.trim(),
             ticket = ticket.toDoubleOrNull() ?: 0.0, fee = fee.toDoubleOrNull() ?: 0.0,
             format = format, language = language, theater = theater,
             screen = screen.toIntOrNull(), showtime = showtime, alist = alist, threeD = threeD,
             notes = notes, swag = swag, amc = amc, rating = rating,
             concessions = savedConc.sumOf { it.price }, concessionsPay = payLabel(savedConc), concessionItems = encodeConc(savedConc),
-            posterPath = if (initial != null && initial.title == title.trim()) initial.posterPath else if (pickedTitle == title.trim()) pickedPoster else ""))
+            posterPath = if (initial != null && initial.title == title.trim()) initial.posterPath else if (pickedTitle == title.trim()) pickedPoster else "")
     }
     var confirmDelete by remember { mutableStateOf(false) }
     val money2 = (ticket.toDoubleOrNull() ?: 0.0) + (fee.toDoubleOrNull() ?: 0.0)
@@ -959,180 +1029,162 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
     var newTheater by remember { mutableStateOf(false) }
     val ratingWord = when (rating) { 5 -> "Loved it"; 4 -> "Really good"; 3 -> "Good"; 2 -> "Okay"; 1 -> "Not for me"; else -> "Tap a star" }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val view = androidx.compose.ui.platform.LocalView.current
-        val light = Pal.light
-        SideEffect {
-            (view.parent as? DialogWindowProvider)?.window?.let { w ->
-                androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
-                    isAppearanceLightStatusBars = false   // the dimmed page behind the sheet is dark
-                    isAppearanceLightNavigationBars = light
-                }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Surface2, unfocusedContainerColor = Surface2,
+        focusedBorderColor = T.primary, unfocusedBorderColor = Color.Transparent)
+    // A full-height sheet with Material's full-screen-dialog header: close on the left, the title, and Save
+    // on the right, so Save is always on screen however far down the form or the keyboard is.
+    SheetOverlay(
+        onDismiss = onDismiss, fullHeight = true, dismissOnScrimTap = false, dragToDismiss = false,
+        header = { close ->
+            IconButton(onClick = { close(onDismiss) }) { Icon(Icons.Default.Close, "Close without saving", tint = Ink) }
+            Text(if (initial == null) "Log a visit" else "Edit visit", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            Button(
+                onClick = { build()?.let { visit -> close { onSave(visit) } } }, enabled = title.isNotBlank(),
+                shape = RoundedCornerShape(50), contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary),
+                modifier = Modifier.height(44.dp)
+            ) {
+                Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Save", fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
-        val fieldColors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Surface2, unfocusedContainerColor = Surface2,
-            focusedBorderColor = T.primary, unfocusedBorderColor = Color.Transparent)
-        // a bottom sheet over the dimmed page: handle, title and close, the form, and Save pinned at the bottom
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))) {
-            Column(
-                Modifier.fillMaxSize().statusBarsPadding().padding(top = 16.dp)
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(T.containerLow)
-                    .navigationBarsPadding().imePadding()
-            ) {
-                Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).width(32.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Muted.copy(alpha = 0.5f)))
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (initial == null) "Log a visit" else "Edit visit", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(Surface2).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Close, "Close", tint = Muted)
+    ) { _ ->
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Spacer(Modifier.height(2.dp))
+            // ---- the movie: poster and a check once it matches a film ----
+            val posterNow = when {
+                pickedTitle == title.trim() && pickedPoster.isNotBlank() -> pickedPoster
+                initial != null && initial.title == title.trim() -> initial.posterPath.takeIf { it.isNotBlank() && it != "-" }
+                else -> null
+            }
+            val matched = posterNow != null || (initial != null && initial.title == title.trim() && title.isNotBlank())
+            OutlinedTextField(
+                title, { title = it }, singleLine = true, label = { Text("Movie") },
+                leadingIcon = if (posterNow != null) {
+                    {
+                        Box(Modifier.padding(start = 6.dp).width(30.dp).height(44.dp).clip(RoundedCornerShape(8.dp)).background(Surface1)) {
+                            AsyncImage("https://image.tmdb.org/t/p/w92$posterNow", null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                } else {
+                    { Icon(Icons.Default.Search, null, tint = Muted) }
+                },
+                trailingIcon = if (matched) { { Icon(Icons.Default.Check, "Found", tint = T.primary) } } else null,
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Surface2, unfocusedContainerColor = Surface2,
+                    focusedBorderColor = T.primary, unfocusedBorderColor = if (matched) T.primary else Color.Transparent),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (pickedTitle == title.trim() && pickedPoster.isNotBlank())
+                Text("Found on TMDB · poster added", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(start = 14.dp))
+                if (com.alisttracker.BuildConfig.TMDB_TOKEN.isBlank())
+                    Text("Movie search is off in this build: it has no TMDB key. Add TMDB_TOKEN to local.properties and rebuild.",
+                        color = Muted, fontSize = 12.sp)
+                Column {
+                val titleSuggestions = remember(title, existing) {
+                    val q = title.trim()
+                    if (q.length < 2 || q == initial?.title) emptyList() else existing.map { it.title }.distinct()
+                        .filter { it.contains(q, ignoreCase = true) && !it.equals(q, ignoreCase = true) }
+                        .sortedBy { if (it.startsWith(q, ignoreCase = true)) 0 else 1 }.take(4)
+                }
+                titleSuggestions.forEach { sug ->
+                    Text(sug, color = Blue, fontSize = 14.sp, maxLines = 1,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { title = sug; pickedTitle = sug; pickedPoster = ""; hits = emptyList() }.padding(horizontal = 8.dp, vertical = 6.dp))
+                }
+                // every film TMDB knows (same search as the watchlist), below the ones already logged
+                val seenLower = titleSuggestions.map { it.lowercase() }.toSet()
+                hits.filter { it.title.lowercase() !in seenLower && !it.title.equals(title.trim(), ignoreCase = true) }.take(6).forEach { h ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        .clickable { title = h.title; pickedTitle = h.title; pickedPoster = h.poster; hits = emptyList() }
+                        .padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(30.dp).height(44.dp).clip(RoundedCornerShape(4.dp)).background(Surface2)) {
+                            if (h.poster.isNotBlank()) AsyncImage("https://image.tmdb.org/t/p/w92${h.poster}", h.title,
+                                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(h.title, fontSize = 14.sp, maxLines = 1, color = Ink)
+                            Text(h.release.take(4).ifBlank { "—" }, fontSize = 12.sp, color = Muted)
+                        }
                     }
                 }
+                }
+
+            // ---- when and where ----
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TapField(Icons.Default.DateRange, "Date", runCatching { prettyDate(date) }.getOrDefault(date), Modifier.weight(1f)) { showPicker = true }
+                TapField(Icons.Default.Schedule, "Showtime", if (showtime.isBlank()) "Not set" else prettyTime(showtime), Modifier.weight(1f)) { showTimePicker = true }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(2.2f)) {
+                    var open by remember { mutableStateOf(false) }
+                    TapField(Icons.Default.Place, "Theater", theater.ifBlank { "Choose" }, Modifier.fillMaxWidth()) { open = true }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        theaters.forEach { t -> DropdownMenuItem(text = { Text(t) }, onClick = { theater = t; newTheater = false; open = false }) }
+                        DropdownMenuItem(text = { Text("+ New theater") }, onClick = { newTheater = true; theater = ""; open = false })
+                    }
+                }
+                OutlinedTextField(
+                    screen, { screen = it.filter { c -> c.isDigit() }.take(3) }, label = { Text("Screen") }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
+            }
+            if (newTheater) OutlinedTextField(
+                theater, { theater = it.take(Lists.MAX_LEN) }, label = { Text("New theater") }, singleLine = true,
+                shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.fillMaxWidth())
+
+            // ---- format, with 3D as one of the chips ----
+            ChipChoice("Format", format, formats, trailing = { PickChip("3D", threeD) { threeD = !threeD } }) { format = it }
+
+            // ---- ticket and money ----
+            Text("Ticket", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            val ticketKinds = listOf("Yes", "No", "Gift Card", "Voucher")
+            ConnectedButtonGroup(listOf("A-List", "Paid", "Gift card", "Voucher"), ticketKinds.indexOf(alist), { alist = ticketKinds[it] }, fontSize = 13)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(ticket, { ticket = it }, label = { Text("Ticket $") }, singleLine = true, keyboardOptions = decimal,
+                    shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
+                OutlinedTextField(fee, { fee = it }, label = { Text("Fee $") }, singleLine = true, keyboardOptions = decimal,
+                    shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
                 Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Modifier.weight(1.1f).padding(top = 8.dp).height(56.dp).clip(RoundedCornerShape(16.dp)).background(T.tertiaryContainer).padding(horizontal = 12.dp),
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Spacer(Modifier.height(2.dp))
-                    // ---- the movie: poster and a check once it matches a film ----
-                    val posterNow = when {
-                        pickedTitle == title.trim() && pickedPoster.isNotBlank() -> pickedPoster
-                        initial != null && initial.title == title.trim() -> initial.posterPath.takeIf { it.isNotBlank() && it != "-" }
-                        else -> null
-                    }
-                    val matched = posterNow != null || (initial != null && initial.title == title.trim() && title.isNotBlank())
-                    OutlinedTextField(
-                        title, { title = it }, singleLine = true, label = { Text("Movie") },
-                        leadingIcon = if (posterNow != null) {
-                            {
-                                Box(Modifier.padding(start = 6.dp).width(30.dp).height(44.dp).clip(RoundedCornerShape(8.dp)).background(Surface1)) {
-                                    AsyncImage("https://image.tmdb.org/t/p/w92$posterNow", null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                }
-                            }
-                        } else {
-                            { Icon(Icons.Default.Search, null, tint = Muted) }
-                        },
-                        trailingIcon = if (matched) { { Icon(Icons.Default.Check, "Found", tint = T.primary) } } else null,
-                        shape = RoundedCornerShape(18.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Surface2, unfocusedContainerColor = Surface2,
-                            focusedBorderColor = T.primary, unfocusedBorderColor = if (matched) T.primary else Color.Transparent),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (pickedTitle == title.trim() && pickedPoster.isNotBlank())
-                        Text("Found on TMDB · poster added", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(start = 14.dp))
-                        if (com.alisttracker.BuildConfig.TMDB_TOKEN.isBlank())
-                            Text("Movie search is off in this build: it has no TMDB key. Add TMDB_TOKEN to local.properties and rebuild.",
-                                color = Muted, fontSize = 12.sp)
-                        Column {
-                        val titleSuggestions = remember(title, existing) {
-                            val q = title.trim()
-                            if (q.length < 2 || q == initial?.title) emptyList() else existing.map { it.title }.distinct()
-                                .filter { it.contains(q, ignoreCase = true) && !it.equals(q, ignoreCase = true) }
-                                .sortedBy { if (it.startsWith(q, ignoreCase = true)) 0 else 1 }.take(4)
-                        }
-                        titleSuggestions.forEach { sug ->
-                            Text(sug, color = Blue, fontSize = 14.sp, maxLines = 1,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { title = sug; pickedTitle = sug; pickedPoster = ""; hits = emptyList() }.padding(horizontal = 8.dp, vertical = 6.dp))
-                        }
-                        // every film TMDB knows (same search as the watchlist), below the ones already logged
-                        val seenLower = titleSuggestions.map { it.lowercase() }.toSet()
-                        hits.filter { it.title.lowercase() !in seenLower && !it.title.equals(title.trim(), ignoreCase = true) }.take(6).forEach { h ->
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                .clickable { title = h.title; pickedTitle = h.title; pickedPoster = h.poster; hits = emptyList() }
-                                .padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.width(30.dp).height(44.dp).clip(RoundedCornerShape(4.dp)).background(Surface2)) {
-                                    if (h.poster.isNotBlank()) AsyncImage("https://image.tmdb.org/t/p/w92${h.poster}", h.title,
-                                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(h.title, fontSize = 14.sp, maxLines = 1, color = Ink)
-                                    Text(h.release.take(4).ifBlank { "—" }, fontSize = 12.sp, color = Muted)
-                                }
-                            }
-                        }
-                        }
-
-                    // ---- when and where ----
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TapField(Icons.Default.DateRange, "Date", runCatching { prettyDate(date) }.getOrDefault(date), Modifier.weight(1f)) { showPicker = true }
-                        TapField(Icons.Default.Schedule, "Showtime", if (showtime.isBlank()) "Not set" else prettyTime(showtime), Modifier.weight(1f)) { showTimePicker = true }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(2.2f)) {
-                            var open by remember { mutableStateOf(false) }
-                            TapField(Icons.Default.Place, "Theater", theater.ifBlank { "Choose" }, Modifier.fillMaxWidth()) { open = true }
-                            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                                theaters.forEach { t -> DropdownMenuItem(text = { Text(t) }, onClick = { theater = t; newTheater = false; open = false }) }
-                                DropdownMenuItem(text = { Text("+ New theater") }, onClick = { newTheater = true; theater = ""; open = false })
-                            }
-                        }
-                        OutlinedTextField(
-                            screen, { screen = it.filter { c -> c.isDigit() }.take(3) }, label = { Text("Screen") }, singleLine = true,
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                            shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
-                    }
-                    if (newTheater) OutlinedTextField(
-                        theater, { theater = it.take(Lists.MAX_LEN) }, label = { Text("New theater") }, singleLine = true,
-                        shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.fillMaxWidth())
-
-                    // ---- format, with 3D as one of the chips ----
-                    ChipChoice("Format", format, formats, trailing = { PickChip("3D", threeD) { threeD = !threeD } }) { format = it }
-
-                    // ---- ticket and money ----
-                    Text("Ticket", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    val ticketKinds = listOf("Yes", "No", "Gift Card", "Voucher")
-                    ConnectedButtonGroup(listOf("A-List", "Paid", "Gift card", "Voucher"), ticketKinds.indexOf(alist), { alist = ticketKinds[it] }, fontSize = 13)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(ticket, { ticket = it }, label = { Text("Ticket $") }, singleLine = true, keyboardOptions = decimal,
-                            shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
-                        OutlinedTextField(fee, { fee = it }, label = { Text("Fee $") }, singleLine = true, keyboardOptions = decimal,
-                            shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
-                        Column(
-                            Modifier.weight(1.1f).padding(top = 8.dp).height(56.dp).clip(RoundedCornerShape(16.dp)).background(T.tertiaryContainer).padding(horizontal = 12.dp),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(if (alist == "Yes") "You saved" else "Total", fontSize = 12.sp, color = T.onTertiaryContainer)
-                            Text(money(money2), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = T.onTertiaryContainer, maxLines = 1)
-                        }
-                    }
-
-                    // ---- your rating ----
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Your rating", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Text(ratingWord, color = Muted, fontSize = 13.sp)
-                    }
-                    StarRating(rating, size = 44.dp, modifier = Modifier.fillMaxWidth(), arrangement = Arrangement.SpaceEvenly) { rating = it }
-
-                    // ---- everything else ----
-                    Section("More details", Purple) {
-                        ChipChoice("Language", language, languages) { language = it }
-                        SwitchRow("AMC theater (counts toward A-List stats)", amc) { amc = it }
-                    }
-                    Section("Popcorn and extras", Orange) {
-                        ConcessionsEditor(concBought, { concBought = it }, concRows)
-                        ChipChoice("Swag / freebies", swag, swagOpts, noneLabel = "None") { swag = it }
-                    }
-                    OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, minLines = 2,
-                        shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.fillMaxWidth())
-
-                    if (onDelete != null) OutlinedButton(
-                        onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth().height(48.dp),
-                        border = BorderStroke(1.dp, T.outline)
-                    ) { Icon(Icons.Default.Delete, null, tint = T.primary); Spacer(Modifier.width(8.dp)); Text("Delete this movie", color = T.primary) }
-                    Spacer(Modifier.height(8.dp))
-                }
-                // Save, always in reach
-                Button(
-                    onClick = { save() }, enabled = title.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(56.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary)
-                ) {
-                    Icon(Icons.Default.Check, null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (initial == null) "Save visit" else "Save changes", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (alist == "Yes") "You saved" else "Total", fontSize = 12.sp, color = T.onTertiaryContainer)
+                    Text(money(money2), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = T.onTertiaryContainer, maxLines = 1)
                 }
             }
+
+            // ---- your rating ----
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Your rating", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(ratingWord, color = Muted, fontSize = 13.sp)
+            }
+            StarRating(rating, size = 44.dp, modifier = Modifier.fillMaxWidth(), arrangement = Arrangement.SpaceEvenly) { rating = it }
+
+            // ---- everything else ----
+            Section("More details", Purple) {
+                ChipChoice("Language", language, languages) { language = it }
+                SwitchRow("AMC theater (counts toward A-List stats)", amc) { amc = it }
+            }
+            Section("Popcorn and extras", Orange) {
+                ConcessionsEditor(concBought, { concBought = it }, concRows)
+                ChipChoice("Swag / freebies", swag, swagOpts, noneLabel = "None") { swag = it }
+            }
+            OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, minLines = 2,
+                shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.fillMaxWidth())
+
+            if (onDelete != null) OutlinedButton(
+                onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth().height(48.dp),
+                border = BorderStroke(1.dp, T.outline)
+            ) { Icon(Icons.Default.Delete, null, tint = T.primary); Spacer(Modifier.width(8.dp)); Text("Delete this movie", color = T.primary) }
+            Spacer(Modifier.height(24.dp))
         }
     }
     if (confirmDelete && onDelete != null) AlertDialog(
@@ -1318,51 +1370,103 @@ fun BoxScope.FloatingChrome(nav: NavState, tab: Int, tabs: List<Pair<String, Ima
     }
 }
 
+/** The choices a filter sheet offers, most used first (years newest first). */
+@Immutable
+internal class LogChoices(val years: List<String>, val formats: List<String>, val langs: List<String>)
+
+internal fun logChoices(sorted: List<Movie>) = LogChoices(
+    years = sorted.map { it.date.take(4) }.distinct().sortedDescending(),
+    formats = sorted.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().entries.sortedByDescending { it.value }.map { it.key },
+    langs = sorted.groupingBy { it.language.ifBlank { "English" } }.eachCount().entries.sortedByDescending { it.value }.map { it.key },
+)
+
+/**
+ * The Log's filters as a Material 3 bottom sheet: a group of filter chips for each filter, Clear all at the
+ * top, and a button that shows how many visits match. Changes apply straight away; drag down, tap outside
+ * or press back to close.
+ */
 @Composable
-private fun FilterDropdown(label: String, value: String, options: List<String>, onPick: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Muted, fontSize = 14.sp, modifier = Modifier.width(76.dp))
-        Box(Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Surface2).clickable { open = true }.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(value, color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Icon(Icons.Default.KeyboardArrowDown, null, tint = Muted)
+internal fun FilterSheet(state: LogState, movies: List<Movie>) {
+    val sorted = remember(movies, state.scope) { scopedVisits(movies, state.scope) }
+    val repeatIds = remember(movies) { rewatchIds(movies) }
+    val choices = remember(sorted) { logChoices(sorted) }
+    val shown by remember(sorted, repeatIds) { derivedStateOf { state.visible(sorted, repeatIds).size } }
+    SheetOverlay(
+        onDismiss = { state.sheetOpen = false },
+        header = { _ ->
+            Text("Filters", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            if (state.filterCount > 0) TextButton(onClick = { state.clearFilters() }) {
+                Text("Clear all", color = T.primary, fontWeight = FontWeight.Bold)
             }
-            DropdownMenu(open, { open = false }) {
-                options.forEachIndexed { i, o -> DropdownMenuItem(text = { Text(o) }, onClick = { onPick(i); open = false }) }
+        }
+    ) { close ->
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            FilterGroup("Rating") {
+                FilterPill("Any", state.rating == null) { state.rating = null }
+                FilterPill("Unrated", state.rating == 0) { state.rating = if (state.rating == 0) null else 0 }
+                for (r in 1..5) FilterPill("$r ★", state.rating == r) { state.rating = if (state.rating == r) null else r }
             }
+            if (choices.years.isNotEmpty()) FilterGroup("Year") {
+                OneOf("All years", choices.years, state.year) { state.year = it }
+            }
+            if (choices.formats.isNotEmpty()) FilterGroup("Format") {
+                OneOf("All formats", choices.formats, state.format) { state.format = it }
+            }
+            if (choices.langs.isNotEmpty()) FilterGroup("Language") {
+                OneOf("All languages", choices.langs, state.lang) { state.lang = it }
+            }
+            FilterGroup("Ticket") {
+                OneOf("All tickets", listOf("Yes", "Gift Card", "Voucher", "No"), state.alist,
+                    label = { when (it) { "Yes" -> "A-List"; "Gift Card" -> "Gift card"; "No" -> "Paid"; else -> it } }) { state.alist = it }
+            }
+            FilterGroup("Show only") {
+                FilterPill("Watched in 3D", state.threeD) { state.threeD = !state.threeD }
+                FilterPill("Rewatched movies", state.rewatch) { state.rewatch = !state.rewatch }
+            }
+            Spacer(Modifier.height(2.dp))
+        }
+        Button(
+            onClick = { close { state.sheetOpen = false } },
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary),
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 12.dp).height(52.dp)
+        ) {
+            Text(if (shown == 0) "No visits match" else "Show $shown visit${if (shown == 1) "" else "s"}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 
+/** A labelled group of chips that wrap onto as many lines as they need. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun FiltersDialog(
-    ratingNow: Int?, years: List<String>, yearNow: String?, formats: List<String>, formatNow: String?, threeD: Boolean,
-    langs: List<String>, langNow: String?, alistNow: String?, rewatchOnly: Boolean,
-    onRating: (Int?) -> Unit, onYear: (String?) -> Unit, onFormat: (String?) -> Unit, on3D: (Boolean) -> Unit, onLang: (String?) -> Unit, onAlist: (String?) -> Unit, onRewatch: (Boolean) -> Unit, onClear: () -> Unit, onDone: () -> Unit
-) {
-    val ratingOpts = listOf("Any rating", "0 · Unrated", "1 ★", "2 ★★", "3 ★★★", "4 ★★★★", "5 ★★★★★")
-    val yearOpts = listOf("All years") + years
-    val formatOpts = listOf("All formats") + formats
-    val langOpts = listOf("All languages") + langs
-    val alistValues = listOf("Yes", "Gift Card", "Voucher", "No")
-    val alistOpts = listOf("All tickets", "A-List", "Gift Card", "Voucher", "No A-List")
-    AlertDialog(
-        onDismissRequest = onDone,
-        title = { Text("Filters") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilterDropdown("Rating", ratingOpts[if (ratingNow == null) 0 else ratingNow + 1], ratingOpts) { onRating(if (it == 0) null else it - 1) }
-                FilterDropdown("Year", yearNow ?: yearOpts[0], yearOpts) { onYear(if (it == 0) null else years[it - 1]) }
-                FilterDropdown("Format", formatNow ?: formatOpts[0], formatOpts) { onFormat(if (it == 0) null else formats[it - 1]) }
-                FilterDropdown("Language", langNow ?: langOpts[0], langOpts) { onLang(if (it == 0) null else langs[it - 1]) }
-                FilterDropdown("Ticket", alistNow?.let { alistOpts[alistValues.indexOf(it) + 1] } ?: alistOpts[0], alistOpts) { onAlist(if (it == 0) null else alistValues[it - 1]) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(threeD, on3D); Text("Watched in 3D") }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(rewatchOnly, onRewatch); Text("Rewatches only (2nd visit on)") }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onClear) { Text("Clear all", color = Red) } }
+private fun FilterGroup(label: String, chips: @Composable () -> Unit) {
+    Column {
+        Text(label, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+    }
+}
+
+/** Pick one of [options] or "all" ([all], null). Tapping the chosen chip again goes back to all. */
+@Composable
+private fun OneOf(all: String, options: List<String>, now: String?, label: (String) -> String = { it }, onPick: (String?) -> Unit) {
+    FilterPill(all, now == null) { onPick(null) }
+    options.forEach { o -> FilterPill(label(o), now == o) { onPick(if (now == o) null else o) } }
+}
+
+/** A Material 3 filter chip: outlined when off, tonal with a check when on. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, maxLines = 1) },
+        leadingIcon = if (selected) {
+            { Icon(Icons.Default.Done, null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+        } else null,
+        colors = FilterChipDefaults.filterChipColors(labelColor = Ink),
     )
 }

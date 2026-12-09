@@ -38,7 +38,8 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Smart title search**: suggestions come from your own history first, then from every film TMDB knows, with poster and year.
 - **Full-screen log form**: pick date, showtime, theater, format, language, A-List type and swag with a tap, and see the total as you type.
 - **Add-your-own options**: theaters, formats, languages and swag lists grow as you use them, and the Lists tab shows one list at a time with how often each item is used.
-- **Filters**: rating, year, format, language, ticket type (A-List / Gift Card / Voucher / No A-List) and 3D.
+- **Filters**: a bottom sheet of filter chips for rating, year, format, language, ticket type (A-List / Gift card / Voucher / Paid), 3D and rewatched movies.
+- **This A-List week**: tickets used of the weekly four, counted Friday to Thursday the way AMC does, booked ones included.
 - **Other theaters**: visits outside A-List are tracked separately and never counted in A-List savings.
 - **Ratings**: 1–5 stars, saved to your account and in backups.
 - **Concessions**: itemised food and drink spend per visit, and how you paid.
