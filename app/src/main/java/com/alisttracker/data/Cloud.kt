@@ -135,6 +135,12 @@ class CloudSync(
         abstract suspend fun local(): Map<String, Map<String, Any?>>
         abstract suspend fun write(id: String, f: Map<String, Any?>)
         abstract suspend fun remove(id: String)
+        /**
+         * The first time this phone meets an item that it also has (no record of an earlier sync, as on a phone
+         * joining an account or the move to a new project), which copy to keep. Most lists take the cloud's; settings
+         * combine the two, so a phone that signed in first with empty settings can't wipe another phone's.
+         */
+        open fun firstMerge(local: Map<String, Any?>, remote: Map<String, Any?>): Map<String, Any?> = remote
         fun canon(data: Map<String, Any?>): Map<String, Any?> = schema.split(',').associate { kv ->
             val (k, t) = kv.split(':')
             val v = data[k]
@@ -214,6 +220,18 @@ class CloudSync(
                 .putInt("bill_day", (f["bill_day"] as Long).toInt()).apply()
             onPrefsApplied()
         }
+        /** A setting left at its default in the cloud keeps this phone's value; chosen posters from both are kept. */
+        override fun firstMerge(local: Map<String, Any?>, remote: Map<String, Any?>): Map<String, Any?> {
+            fun pick(key: String, unset: Any) = if (remote[key] == unset) local[key] else remote[key]
+            val posters = runCatching {
+                val both = org.json.JSONObject((local["custom_posters"] as? String) ?: "{}")
+                val cloud = org.json.JSONObject((remote["custom_posters"] as? String) ?: "{}")
+                cloud.keys().forEach { k -> both.put(k, cloud.get(k)) }
+                both.toString()
+            }.getOrElse { remote["custom_posters"] }
+            return mapOf("membership_price" to pick("membership_price", 0.0), "custom_posters" to posters,
+                "gradient" to pick("gradient", 0L), "bill_day" to pick("bill_day", 0L))
+        }
         override suspend fun remove(id: String) {}
     }
 
@@ -263,7 +281,8 @@ class CloudSync(
     private suspend fun applyRemote(c: Coll, qs: QuerySnapshot) {
         val snap = snaps[c.name] ?: return
         if (c === movies) ensureUids()
-        val local = c.local().mapValues { hash(it.value) }.toMutableMap()
+        val localItems = c.local()
+        val local = localItems.mapValues { hash(it.value) }.toMutableMap()
         var changed = false
         for (ch in qs.documentChanges) {
             val id = ch.document.id
@@ -276,7 +295,9 @@ class CloudSync(
                     if (lh == rh) { snap[id] = rh; continue }
                     val synced = snap[id]
                     if (lh != null && synced != null && lh != synced) continue   // changed on this phone since the last sync: it wins and goes up
-                    c.write(id, f); local[id] = rh; snap[id] = rh; changed = true
+                    // never synced here but on this phone too: the list decides (if the result differs from the cloud, it goes up next)
+                    val keep = localItems[id]?.takeIf { synced == null }?.let { c.firstMerge(it, f) } ?: f
+                    c.write(id, keep); local[id] = hash(keep); snap[id] = rh; changed = true
                 }
                 DocumentChange.Type.REMOVED -> {
                     val lh = local[id]
