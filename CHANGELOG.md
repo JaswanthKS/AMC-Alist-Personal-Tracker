@@ -22,7 +22,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Rewatch** now tags every visit of a movie seen more than once, the first viewing too. The filter is "Rewatched movies", and the movie page says how many times you've seen it.
 - Smoother: Log rows lay out in one pass, the list keeps its place when you switch tabs, filtering only reruns when something changes, poster thumbnails load at a smaller size, and the Play build is optimized with R8.
 
-## [1.3.0] - Unreleased
+## [1.3.0] - 2026-12-07
 
 ### Added
 - **Wallpaper colors** (Settings → Theme, Android 12 and later): Material You colours from your phone's wallpaper on the Dark, Black and Light looks.
@@ -38,7 +38,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Movie page: the backdrop across the top with the title on it, tags, your rating, When / Where / Ticket rows, a savings card and notes, then the synopsis, cast and other details as before.
 - Settings: profile card, the look (Dark / Black / Light / Sky, wallpaper colors and skies) on the main page, and rows with shaped icons.
 
-## [1.2.1] - Unreleased
+## [1.2.1] - 2026-12-07 (released as part of 1.3.0)
 
 ### Added
 - Tap a tag on a Log card (format, 3D, Rewatch or language) to show only those visits; tap it again to clear. Rewatch shows only the second visit onward, never the first.
@@ -100,6 +100,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - Initial versions: movie log, savings tracking, ratings, filters, concessions, share card styles, a home screen widget and a privacy policy.
 
-[1.2.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.1.0...main
+[1.3.1]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.0...v1.3.1
+[1.3.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.0.8...v1.1.0
 [1.0.8]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.0.7...v1.0.8

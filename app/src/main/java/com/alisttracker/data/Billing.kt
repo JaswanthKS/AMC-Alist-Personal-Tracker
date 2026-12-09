@@ -11,7 +11,7 @@ import java.time.YearMonth
  * - A new price only applies to months that have not been charged yet.
  */
 object Billing {
-    /** Charge day when none is set (Jaswanth's account has always used the 30th). */
+    /** Charge day when none is set: the 30th, the fixed day the app used before the day became a setting. */
     const val DAY = 30
     /** A-List allows this many movies a week (Friday to Thursday). */
     const val WEEKLY_LIMIT = 4
