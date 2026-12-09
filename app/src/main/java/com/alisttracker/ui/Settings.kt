@@ -183,7 +183,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                             Spacer(Modifier.height(8.dp))
                             Button(onClick = { backupLauncher.launch("alist-backup-$dateStamp.json") }) { Text("Back up now") }
                             Spacer(Modifier.height(6.dp))
-                            OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Restore from a backup") }
+                            OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("*/*"))   // Drive labels .json files differently; the file is checked when read }) { Text("Restore from a backup") }
                         }
                         SetCard {
                             SetTitle("Export to spreadsheet")
