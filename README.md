@@ -17,6 +17,8 @@
 
 ## Overview
 
+[Android build](app/build.gradle.kts) · **1.3.1** (code 16) · [Development changes](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md)
+
 Built as a personal replacement for an Excel tracker. Log every visit, see how much the membership has paid for itself, and look back on your year in movies. Sign in with Google and your data syncs to your own private cloud account, so it follows you across phones and works offline.
 
 ## Contents
