@@ -29,6 +29,8 @@ import androidx.compose.runtime.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.graphics.Shape
@@ -242,7 +244,11 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 }
 
                 // highlights
-                val top = list.filter { it.rating > 0 }.maxWithOrNull(compareBy<Movie>({ it.rating }, { it.date }))
+                // every movie tied at the best rating (a rewatch counts once), latest first
+                val bestRating = list.maxOfOrNull { it.rating } ?: 0
+                val tops = if (bestRating > 0) list.filter { it.rating == bestRating }.sortedWith(compareByDescending<Movie> { it.date }.thenByDescending { it.id }).distinctBy { normTitle(it.title) } else emptyList()
+                val top = tops.firstOrNull()
+                var showTops by remember { mutableStateOf(false) }
                 val busyDay = list.groupBy { it.date }.maxByOrNull { it.value.size }?.takeIf { it.value.size >= 2 }
                 val busyMonth = list.groupingBy { it.date.substring(5, 7).toIntOrNull() ?: 0 }.eachCount().maxByOrNull { it.value }
                 val topFormat = list.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().maxByOrNull { it.value }
@@ -257,18 +263,40 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     rows.forEachIndexed { i, (icon, label, value) ->
+                        val moreTops = if (label == "Top rated") tops.size - 1 else 0
                         Row(
-                            Modifier.fillMaxWidth().clip(segmentShape(i, rows.size)).background(Surface1).padding(horizontal = 16.dp, vertical = 13.dp),
+                            Modifier.fillMaxWidth().clip(segmentShape(i, rows.size)).background(Surface1)
+                                .then(if (moreTops > 0) Modifier.clickable { showTops = true } else Modifier)
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(icon, null, tint = T.primary, modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(12.dp))
                             Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                             Text(value, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.End,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(start = 12.dp).weight(1.4f, fill = false))
+                            if (moreTops > 0) Text("+$moreTops more", color = T.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                modifier = Modifier.padding(start = 6.dp))
                         }
                     }
                 }
+
+                if (showTops) AlertDialog(
+                    onDismissRequest = { showTops = false },
+                    title = { Text("Top rated · ${"★".repeat(bestRating)}") },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            tops.forEach { m ->
+                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { showTops = false; onOpen(m) }.padding(vertical = 4.dp)) {
+                                    Text(m.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                    Text(prettyDate(m.date), color = Muted, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showTops = false }) { Text("Close") } }
+                )
 
                 // every poster of the month (or year); tap one to open it
                 Text("All ${list.size} movie${if (list.size == 1) "" else "s"}", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 8.dp))

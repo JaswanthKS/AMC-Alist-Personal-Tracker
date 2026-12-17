@@ -1080,6 +1080,16 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
     var swag by remember { mutableStateOf(initial?.swag ?: "") }
     var amc by remember { mutableStateOf(initial?.amc ?: true) }
     var rating by remember { mutableStateOf(initial?.rating ?: 0) }
+    var ratingTouched by remember { mutableStateOf(false) }
+    var ratingFromPrev by remember { mutableStateOf(false) }
+    // a rewatch starts with the rating you gave the movie last time (until you tap a star yourself)
+    LaunchedEffect(title) {
+        if (initial != null || ratingTouched) return@LaunchedEffect
+        val key = normTitle(title)
+        val prev = if (key.isEmpty()) null else existing.filter { it.rating > 0 && normTitle(it.title) == key }.maxWithOrNull(compareBy<Movie>({ it.date }, { it.id }))
+        rating = prev?.rating ?: 0
+        ratingFromPrev = prev != null
+    }
     val concRows = remember { concRowsFor(initial).toMutableStateList() }
     var concBought by remember { mutableStateOf(concRows.isNotEmpty()) }
     var pickedTitle by remember { mutableStateOf<String?>(null) }
@@ -1120,7 +1130,7 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
     val decimal = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
 
     var newTheater by remember { mutableStateOf(false) }
-    val ratingWord = when (rating) { 5 -> "Loved it"; 4 -> "Really good"; 3 -> "Good"; 2 -> "Okay"; 1 -> "Not for me"; else -> "Tap a star" }
+    val ratingWord = when (rating) { 5 -> "Loved it"; 4 -> "Really good"; 3 -> "Good"; 2 -> "Okay"; 1 -> "Not for me"; else -> "Tap a star" }.let { if (ratingFromPrev && !ratingTouched && rating > 0) "$it · from last time" else it }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = Surface2, unfocusedContainerColor = Surface2,
@@ -1259,7 +1269,7 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
                 Text("Your rating", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(ratingWord, color = Muted, fontSize = 13.sp)
             }
-            StarRating(rating, size = 44.dp, modifier = Modifier.fillMaxWidth(), arrangement = Arrangement.SpaceEvenly) { rating = it }
+            StarRating(rating, size = 44.dp, modifier = Modifier.fillMaxWidth(), arrangement = Arrangement.SpaceEvenly) { ratingTouched = true; rating = it }
 
             // ---- everything else ----
             Section("More details", Purple) {
