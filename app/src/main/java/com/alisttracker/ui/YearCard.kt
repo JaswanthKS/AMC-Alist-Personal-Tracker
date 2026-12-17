@@ -114,8 +114,11 @@ private fun layoutPages(sorted: List<Movie>): List<YPage> {
     fun add(b: YBlock) { pages.last().add(y to b); y += b.h }
     fun newPage() { pages.add(mutableListOf()); y = TOP }
 
+    // same ranking as the recap: best rating, then most rewatched, then most recent
+    val seenCount = sorted.groupingBy { normTitle(it.title) }.eachCount()
     val topRated = sorted.filter { it.rating > 0 }
-        .sortedWith(compareByDescending<Movie> { it.rating }.thenBy { it.date })
+        .sortedWith(compareByDescending<Movie> { it.rating }.thenByDescending { seenCount[normTitle(it.title)] ?: 1 }
+            .thenByDescending { it.date }.thenByDescending { it.id })
         .distinctBy { normTitle(it.title) }.take(COLS)
     add(YCover(topRated))
 

@@ -64,6 +64,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
     BackHandler(enabled = page != "main") { page = "main" }
     var confirm by remember { mutableStateOf(false) }
     var dupList by remember { mutableStateOf<List<com.alisttracker.data.Movie>?>(null) }
+    var rewatchFix by remember { mutableStateOf<List<com.alisttracker.data.Movie>?>(null) }
     var pendingRestore by remember { mutableStateOf<android.net.Uri?>(null) }
     var confirmOut by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -207,6 +208,12 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                             Text("Finds movies that were added twice with dates one day apart and removes the extra copies.", fontSize = 13.sp, color = Muted)
                             Spacer(Modifier.height(8.dp))
                             OutlinedButton(onClick = { scope.launch { dupList = vm.findDuplicates() } }) { Text("Find duplicate movies") }
+                        }
+                        SetCard {
+                            SetTitle("Rewatch ratings")
+                            Text("Gives every unrated visit of a movie you rated on another visit the rating of your first rated viewing. Ratings you already set are never changed.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = { scope.launch { rewatchFix = vm.missingRewatchRatings() } }) { Text("Fill missing rewatch ratings") }
                         }
                     }
                     "help" -> {
@@ -366,6 +373,24 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
         }) { Text("Delete", color = Red) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
     )
+    rewatchFix?.let { f ->
+        AlertDialog(
+            onDismissRequest = { rewatchFix = null },
+            title = { Text(if (f.isEmpty()) "Nothing to fill" else "Rate ${f.size} rewatch${if (f.size == 1) "" else "es"}?") },
+            text = {
+                Text(if (f.isEmpty()) "Every rewatch already has a rating, or its movie was never rated." else
+                    "These visits have no rating yet and will get the rating of your first rated viewing:\n\n" +
+                    f.take(8).joinToString("\n") { "${it.date}  ${it.title}  ${"★".repeat(it.rating)}" } + if (f.size > 8) "\n…and ${f.size - 8} more" else "")
+            },
+            confirmButton = {
+                if (f.isNotEmpty()) TextButton(onClick = {
+                    rewatchFix = null
+                    vm.fillRewatchRatings { n -> Toast.makeText(ctx, "Rated $n rewatches", Toast.LENGTH_LONG).show() }
+                }) { Text("Fill in") }
+            },
+            dismissButton = { TextButton(onClick = { rewatchFix = null }) { Text(if (f.isEmpty()) "OK" else "Cancel") } }
+        )
+    }
     dupList?.let { d ->
         AlertDialog(
             onDismissRequest = { dupList = null },

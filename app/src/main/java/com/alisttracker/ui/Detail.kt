@@ -65,6 +65,10 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
     // how many times this movie has been seen; every visit of a movie seen more than once is a rewatch
     val timesSeen = remember(allMovies, m.title) { normTitle(m.title).let { t -> allMovies.count { normTitle(it.title) == t } } }
     val rewatch = timesSeen > 1
+    var askAll by remember { mutableStateOf<Int?>(null) }
+    askAll?.let { r ->
+        RatingAllDialog(m.title, r, timesSeen, onAll = { vm.setRatingForAll(m, r); askAll = null }, onDismiss = { askAll = null })
+    }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(pageTop, Bg, Bg)))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // ---- hero: the backdrop (or poster) across the top, fading into the page, with the title on it ----
@@ -119,7 +123,11 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                 // your rating (tap a star to change it)
                 Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Your rating", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-                    StarRating(m.rating, size = 34.dp) { r -> vm.save(m.copy(rating = if (r == m.rating) 0 else r)) }
+                    StarRating(m.rating, size = 34.dp) { r ->
+                        val next = if (r == m.rating) 0 else r
+                        vm.save(m.copy(rating = next))
+                        if (timesSeen > 1) askAll = next
+                    }
                 }
 
                 // when, where and the ticket, as one grouped list
@@ -289,4 +297,19 @@ internal fun ticketLabel(alist: String): String = when (alist) {
     "Yes" -> "A-List"
     "No" -> "Paid"
     else -> alist
+}
+
+/** After a rating changes on a movie that was seen more than once: give the same rating to every visit, or leave the others as they are. */
+@Composable
+internal fun RatingAllDialog(title: String, rating: Int, visits: Int, onAll: () -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (rating == 0) "Clear all ratings?" else "Rate all $visits visits?") },
+        text = {
+            Text(if (rating == 0) "Remove the rating from all $visits visits of $title?"
+                 else "Give all $visits visits of $title ${"★".repeat(rating)}?")
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onAll) { Text("All visits") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Just this one") } }
+    )
 }

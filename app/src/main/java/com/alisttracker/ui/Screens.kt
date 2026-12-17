@@ -165,6 +165,7 @@ private fun AppContent(vm: MainVM) {
         var logTap by remember { mutableIntStateOf(0) }
         var statsTap by remember { mutableIntStateOf(0) }
         var editing by remember { mutableStateOf<Movie?>(null) }
+        var askAll by remember { mutableStateOf<Movie?>(null) }
         var detailId by remember { mutableStateOf<Long?>(null) }
         var adding by remember { mutableStateOf(false) }
         var showSettings by remember { mutableStateOf(false) }
@@ -265,9 +266,19 @@ private fun AppContent(vm: MainVM) {
         editing?.let { m ->
             MovieEditor(
                 initial = m, existing = movies, options = options, search = vm::searchTmdb,
-                onSave = { vm.save(it); editing = null },
+                onSave = {
+                    vm.save(it)
+                    // the rating changed on a movie seen more than once: offer to give every visit the same rating
+                    if (it.rating != m.rating && movies.any { o -> o.id != m.id && normTitle(o.title) == normTitle(it.title) }) askAll = it
+                    editing = null
+                },
                 onDelete = { vm.delete(m); editing = null },
                 onDismiss = { editing = null })
+        }
+
+        askAll?.let { a ->
+            RatingAllDialog(a.title, a.rating, movies.count { normTitle(it.title) == normTitle(a.title) },
+                onAll = { vm.setRatingForAll(a, a.rating); askAll = null }, onDismiss = { askAll = null })
         }
 
         if (showWelcome) WelcomeSheet(
@@ -1084,7 +1095,7 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
     var ratingFromPrev by remember { mutableStateOf(false) }
     // a rewatch starts with the rating you gave the movie last time (until you tap a star yourself)
     LaunchedEffect(title) {
-        if (initial != null || ratingTouched) return@LaunchedEffect
+        if ((initial != null && initial.id != 0L) || ratingTouched) return@LaunchedEffect
         val key = normTitle(title)
         val prev = if (key.isEmpty()) null else existing.filter { it.rating > 0 && normTitle(it.title) == key }.maxWithOrNull(compareBy<Movie>({ it.date }, { it.id }))
         rating = prev?.rating ?: 0

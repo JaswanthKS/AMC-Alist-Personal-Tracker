@@ -244,11 +244,16 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 }
 
                 // highlights
-                // every movie tied at the best rating (a rewatch counts once), latest first
+                // every movie tied at the best rating (a rewatch counts once), ranked by times seen, then most recent
                 val bestRating = list.maxOfOrNull { it.rating } ?: 0
-                val tops = if (bestRating > 0) list.filter { it.rating == bestRating }.sortedWith(compareByDescending<Movie> { it.date }.thenByDescending { it.id }).distinctBy { normTitle(it.title) } else emptyList()
+                val seenCount = list.groupingBy { normTitle(it.title) }.eachCount()
+                val tops = if (bestRating > 0) list.filter { it.rating == bestRating }
+                    .sortedWith(compareByDescending<Movie> { it.date }.thenByDescending { it.id })
+                    .distinctBy { normTitle(it.title) }
+                    .sortedByDescending { seenCount[normTitle(it.title)] ?: 1 } else emptyList()
                 val top = tops.firstOrNull()
                 var showTops by remember { mutableStateOf(false) }
+                var showAllTops by remember { mutableStateOf(false) }
                 val busyDay = list.groupBy { it.date }.maxByOrNull { it.value.size }?.takeIf { it.value.size >= 2 }
                 val busyMonth = list.groupingBy { it.date.substring(5, 7).toIntOrNull() ?: 0 }.eachCount().maxByOrNull { it.value }
                 val topFormat = list.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().maxByOrNull { it.value }
@@ -283,19 +288,22 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 }
 
                 if (showTops) AlertDialog(
-                    onDismissRequest = { showTops = false },
+                    onDismissRequest = { showTops = false; showAllTops = false },
                     title = { Text("Top rated · ${"★".repeat(bestRating)}") },
                     text = {
                         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            tops.forEach { m ->
-                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { showTops = false; onOpen(m) }.padding(vertical = 4.dp)) {
+                            Text("Most rewatched first, then most recent", color = Muted, fontSize = 12.sp)
+                            (if (showAllTops) tops else tops.take(5)).forEach { m ->
+                                val n = seenCount[normTitle(m.title)] ?: 1
+                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { showTops = false; showAllTops = false; onOpen(m) }.padding(vertical = 4.dp)) {
                                     Text(m.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                    Text(prettyDate(m.date), color = Muted, fontSize = 12.sp)
+                                    Text(prettyDate(m.date) + if (n > 1) " · seen ${n}×" else "", color = Muted, fontSize = 12.sp)
                                 }
                             }
+                            if (!showAllTops && tops.size > 5) TextButton(onClick = { showAllTops = true }) { Text("Show all ${tops.size}") }
                         }
                     },
-                    confirmButton = { TextButton(onClick = { showTops = false }) { Text("Close") } }
+                    confirmButton = { TextButton(onClick = { showTops = false; showAllTops = false }) { Text("Close") } }
                 )
 
                 // every poster of the month (or year); tap one to open it

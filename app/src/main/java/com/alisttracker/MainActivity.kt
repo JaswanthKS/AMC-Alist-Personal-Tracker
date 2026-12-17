@@ -438,6 +438,24 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         dups
     }
 
+    /** Visits with no rating whose movie was rated on another visit, and the rating each should get (that of the first rated viewing). */
+    suspend fun missingRewatchRatings(): List<Movie> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        dao.allMovies().groupBy { com.alisttracker.ui.normTitle(it.title) }.values.flatMap { visits ->
+            val first = visits.filter { it.rating > 0 }.minWithOrNull(compareBy<Movie>({ it.date }, { it.id }))
+            if (first == null) emptyList() else visits.filter { it.rating == 0 }.map { it.copy(rating = first.rating) }
+        }
+    }
+    fun fillRewatchRatings(onDone: (Int) -> Unit) = viewModelScope.launch {
+        val fix = missingRewatchRatings()
+        if (fix.isNotEmpty()) { dao.upsertAll(fix); MonthWidget.refresh(getApplication()) }
+        onDone(fix.size)
+    }
+    /** Gives every visit of this movie the same rating (0 clears it). */
+    fun setRatingForAll(m: Movie, rating: Int) = viewModelScope.launch {
+        val key = com.alisttracker.ui.normTitle(m.title)
+        val all = dao.allMovies().filter { com.alisttracker.ui.normTitle(it.title) == key && it.rating != rating }
+        if (all.isNotEmpty()) { dao.upsertAll(all.map { it.copy(rating = rating) }); MonthWidget.refresh(getApplication()) }
+    }
     fun removeDuplicates(onDone: (Int) -> Unit) = viewModelScope.launch {
         val d = findDuplicates()
         d.forEach { dao.delete(it) }

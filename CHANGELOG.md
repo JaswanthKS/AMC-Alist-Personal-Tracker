@@ -2,6 +2,17 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
+## [1.3.2] - Unreleased
+
+### Added
+- **Rewatches keep your rating.** Logging a movie you have rated before starts the stars at your last rating for it ("from last time"); tap a star to change it.
+- **Rate all visits.** Changing the rating of a movie you have seen more than once asks whether to give every visit the same rating or just this one.
+- **Settings → Movie data → Fill missing rewatch ratings** gives unrated rewatches the rating of your first rated viewing (shows a preview first, never changes a rating you set).
+- **Top rated on the recap** now lists every movie tied at your best rating: the first one plus "+N more", and tapping opens a popup with the top 5 (Show all for the rest).
+
+### Changed
+- Tied top-rated movies are ranked by how often you saw them, then by most recent; the Year Card uses the same order.
+
 ## [1.3.1] - Unreleased
 
 ### Moved
