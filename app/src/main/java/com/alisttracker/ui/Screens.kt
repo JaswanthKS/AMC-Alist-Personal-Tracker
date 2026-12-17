@@ -1136,6 +1136,24 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
             concessions = savedConc.sumOf { it.price }, concessionsPay = payLabel(savedConc), concessionItems = encodeConc(savedConc),
             posterPath = if (initial != null && initial.title == title.trim()) initial.posterPath else if (pickedTitle == title.trim()) pickedPoster else "")
     }
+    // a new visit needs the details that the stats are built from; editing an old visit is never blocked by this
+    val isNewVisit = initial == null || initial.id == 0L
+    var triedSave by remember { mutableStateOf(false) }
+    var showMissing by remember { mutableStateOf(false) }
+    val missing = buildList {
+        if (isNewVisit) {
+            if (theater.isBlank()) add("Theater")
+            if (amc && screen.toIntOrNull() == null) add("Screen number")
+            if (amc && showtime.isBlank()) add("Showtime")
+            if ((ticket.toDoubleOrNull() ?: 0.0) <= 0.0) add("Ticket price")
+        }
+    }
+    if (showMissing) AlertDialog(
+        onDismissRequest = { showMissing = false },
+        title = { Text("Before saving") },
+        text = { Text("Please fill in:\n\n" + missing.joinToString("\n") { "•  $it" }) },
+        confirmButton = { TextButton(onClick = { showMissing = false }) { Text("OK") } }
+    )
     var confirmDelete by remember { mutableStateOf(false) }
     val money2 = (ticket.toDoubleOrNull() ?: 0.0) + (fee.toDoubleOrNull() ?: 0.0)
     val decimal = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
@@ -1155,7 +1173,10 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
             Text(if (initial == null) "Log a visit" else "Edit visit", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
             Button(
-                onClick = { build()?.let { visit -> close { onSave(visit) } } }, enabled = title.isNotBlank(),
+                onClick = {
+                    if (missing.isNotEmpty() && title.isNotBlank()) { triedSave = true; showMissing = true }
+                    else build()?.let { visit -> close { onSave(visit) } }
+                }, enabled = title.isNotBlank(),
                 shape = RoundedCornerShape(50), contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary),
                 modifier = Modifier.height(44.dp)
@@ -1234,19 +1255,19 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
             // ---- when and where ----
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TapField(Icons.Default.DateRange, "Date", runCatching { prettyDate(date) }.getOrDefault(date), Modifier.weight(1f)) { showPicker = true }
-                TapField(Icons.Default.Schedule, "Showtime", if (showtime.isBlank()) "Not set" else prettyTime(showtime), Modifier.weight(1f)) { showTimePicker = true }
+                TapField(Icons.Default.Schedule, "Showtime", if (showtime.isBlank()) "Not set" else prettyTime(showtime), Modifier.weight(1f), error = triedSave && "Showtime" in missing) { showTimePicker = true }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(2.2f)) {
                     var open by remember { mutableStateOf(false) }
-                    TapField(Icons.Default.Place, "Theater", theater.ifBlank { "Choose" }, Modifier.fillMaxWidth()) { open = true }
+                    TapField(Icons.Default.Place, "Theater", theater.ifBlank { "Choose" }, Modifier.fillMaxWidth(), error = triedSave && "Theater" in missing) { open = true }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                         theaters.forEach { t -> DropdownMenuItem(text = { Text(t) }, onClick = { theater = t; newTheater = false; open = false }) }
                         DropdownMenuItem(text = { Text("+ New theater") }, onClick = { newTheater = true; theater = ""; open = false })
                     }
                 }
                 OutlinedTextField(
-                    screen, { screen = it.filter { c -> c.isDigit() }.take(3) }, label = { Text("Screen") }, singleLine = true,
+                    screen, { screen = it.filter { c -> c.isDigit() }.take(3) }, label = { Text("Screen") }, singleLine = true, isError = triedSave && "Screen number" in missing,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                     shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
             }
@@ -1262,7 +1283,7 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
             val ticketKinds = listOf("Yes", "No", "Gift Card", "Voucher")
             ConnectedButtonGroup(listOf("A-List", "Paid", "Gift card", "Voucher"), ticketKinds.indexOf(alist), { alist = ticketKinds[it] }, fontSize = 13)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(ticket, { ticket = it }, label = { Text("Ticket $") }, singleLine = true, keyboardOptions = decimal,
+                OutlinedTextField(ticket, { ticket = it }, label = { Text("Ticket $") }, singleLine = true, keyboardOptions = decimal, isError = triedSave && "Ticket price" in missing,
                     shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
                 OutlinedTextField(fee, { fee = it }, label = { Text("Fee $") }, singleLine = true, keyboardOptions = decimal,
                     shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
@@ -1377,8 +1398,8 @@ private fun ChipChoice(label: String, value: String, options: List<String>, none
 
 /** A field that opens a picker when tapped (date, showtime). */
 @Composable
-private fun TapField(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, modifier: Modifier, onClick: () -> Unit) {
-    Row(modifier.clip(RoundedCornerShape(16.dp)).background(Surface2).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+private fun TapField(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, modifier: Modifier, error: Boolean = false, onClick: () -> Unit) {
+    Row(modifier.clip(RoundedCornerShape(16.dp)).background(Surface2).then(if (error) Modifier.border(1.5.dp, Red, RoundedCornerShape(16.dp)) else Modifier).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Muted, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
