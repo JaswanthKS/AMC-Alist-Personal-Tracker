@@ -11,6 +11,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Top rated on the recap** now lists every movie tied at your best rating: the first one plus "+N more", and tapping opens a popup with the top 5 (Show all for the rest).
 
 ### Changed
+- **Log a visit** fills in the screen by itself when you picked a theater and format you have almost always seen in the same auditorium (for example IMAX at one theater, Dolby at another). It learns from your own visits, so a new account starts empty and picks it up after the first one or two visits; tap the field to change it.
 - **Log a visit** won't save a new visit until the theater, ticket price and (for AMC visits) screen number and showtime are filled in; Save lists what is missing and marks those fields red. Editing an old visit is not blocked.
 - **Stats month card** now says how many movies you saw and how many of them were on A-List ("16 movies · 11 on A-List"); vouchers and paid tickets were left out of the old count, which only covers the A-List tickets the savings are worked out from.
 - Tied top-rated movies are ranked by how often you saw them, then by most recent; the Year Card uses the same order.

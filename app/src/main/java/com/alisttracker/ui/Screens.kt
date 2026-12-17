@@ -1148,6 +1148,20 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
             if ((ticket.toDoubleOrNull() ?: 0.0) <= 0.0) add("Ticket price")
         }
     }
+    // The screen is learned from your own earlier visits (nothing is built in, so it works in any city): when a theater and
+    // format were nearly always in the same auditorium before (IMAX at one theater, Dolby at another), it is filled in.
+    var screenTouched by remember { mutableStateOf(false) }
+    var screenAuto by remember { mutableStateOf(false) }
+    LaunchedEffect(theater, format) {
+        if (!isNewVisit || screenTouched) return@LaunchedEffect
+        val seen = existing.filter { it.screen != null && it.theater.equals(theater, true) && it.format.equals(format, true) }
+        val best = seen.groupBy { it.screen }.entries
+            .maxWithOrNull(compareBy({ it.value.size }, { e -> e.value.maxOf { it.date } }))
+        val need = if (format.equals("Standard", true)) 3 else 1   // standard screens change all the time, premium ones rarely do
+        val sure = best != null && best.value.size >= need && best.value.size * 10 >= seen.size * 7
+        screen = if (sure) best!!.key.toString() else ""
+        screenAuto = sure
+    }
     if (showMissing) AlertDialog(
         onDismissRequest = { showMissing = false },
         title = { Text("Before saving") },
@@ -1267,7 +1281,8 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
                     }
                 }
                 OutlinedTextField(
-                    screen, { screen = it.filter { c -> c.isDigit() }.take(3) }, label = { Text("Screen") }, singleLine = true, isError = triedSave && "Screen number" in missing,
+                    screen, { screen = it.filter { c -> c.isDigit() }.take(3); screenTouched = true; screenAuto = false }, label = { Text("Screen") }, singleLine = true, isError = triedSave && "Screen number" in missing,
+                    supportingText = if (screenAuto) { { Text("From your visits", fontSize = 11.sp) } } else null,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                     shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
             }
