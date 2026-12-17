@@ -746,7 +746,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
                     if (ms.paidOff) TonalTag("Paid off", T.primaryContainer, T.onPrimaryContainer, check = true)
                 }
                 Text(
-                    "${ms.visits} visit${if (ms.visits == 1) "" else "s"} · ${money(ms.value)} of tickets" +
+                    (if (ms.movies > ms.visits) "${ms.movies} movies · ${ms.visits} on A-List" else "${ms.visits} visit${if (ms.visits == 1) "" else "s"}") + " · ${money(ms.value)} of tickets" +
                         if (ms.cost > 0) " for a ${money(ms.cost)} month" else "",
                     fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
                 if (ms.cost > 0) {

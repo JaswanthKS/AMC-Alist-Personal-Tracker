@@ -11,6 +11,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Top rated on the recap** now lists every movie tied at your best rating: the first one plus "+N more", and tapping opens a popup with the top 5 (Show all for the rest).
 
 ### Changed
+- **Stats month card** now says how many movies you saw and how many of them were on A-List ("16 movies · 11 on A-List"); vouchers and paid tickets were left out of the old count, which only covers the A-List tickets the savings are worked out from.
 - Tied top-rated movies are ranked by how often you saw them, then by most recent; the Year Card uses the same order.
 
 ## [1.3.1] - Unreleased

@@ -58,7 +58,7 @@ fun computeStats(all: List<Movie>, subs: List<SubPayment>, theaters: List<String
 }
 
 /** One month's A-List numbers: value of free tickets vs what the membership cost that month. */
-data class MonthSummary(val visits: Int, val value: Double, val cost: Double) {
+data class MonthSummary(val visits: Int, val value: Double, val cost: Double, val movies: Int = visits) {
     val net: Double get() = value - cost
     val paidOff: Boolean get() = cost > 0 && value >= cost
 }
@@ -66,7 +66,8 @@ data class MonthSummary(val visits: Int, val value: Double, val cost: Double) {
 fun monthSummary(all: List<Movie>, subs: List<SubPayment>, year: Int, month: Int): MonthSummary {
     val prefix = String.format(java.util.Locale.US, "%04d-%02d", year, month)
     val yes = all.filter { it.amc && it.alist == "Yes" && it.date.startsWith(prefix) }
-    return MonthSummary(yes.size, yes.sumOf { it.total }, subs.filter { it.year == year && it.month == month }.sumOf { it.amount })
+    val every = all.count { it.amc && it.date.startsWith(prefix) }   // also vouchers and paid tickets
+    return MonthSummary(yes.size, yes.sumOf { it.total }, subs.filter { it.year == year && it.month == month }.sumOf { it.amount }, every)
 }
 
 /** The Friday that starts the A-List week [day] is in. AMC's A-List week runs Friday to Thursday and resets every Friday. */
