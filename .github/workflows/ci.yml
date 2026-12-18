@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # feature branches too, so a branch is compiled and tested before it is opened in Android Studio
+    branches: [main, 'feature/**']
   pull_request:
 
 concurrency:
