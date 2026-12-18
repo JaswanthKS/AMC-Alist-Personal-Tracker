@@ -212,13 +212,14 @@ private fun screenCountFromName(theater: String): Int? =
 
 /** Per-theater breakdown: pick a theater to see its visits, formats, screens, spend and ratings. */
 @Composable
-fun TheaterStatsSection(movies: List<Movie>) {
+fun TheaterStatsSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
     val theaters = remember(movies) {
         movies.filter { it.theater.isNotBlank() }.groupBy { it.theater }.map { it.key to it.value.size }.sortedByDescending { it.second }
     }
     if (theaters.isEmpty()) return
     var picked by rememberSaveable { mutableStateOf("") }
     var openScreen by remember { mutableStateOf<Int?>(null) }
+    var visitsOf by remember { mutableStateOf<Pair<String, List<Movie>>?>(null) }
     val sel = if (theaters.any { it.first == picked }) picked else theaters.first().first
     val list = remember(movies, sel) { movies.filter { it.theater == sel }.sortedBy { it.date } }
     val formats = remember(list) { list.groupBy { it.format.ifBlank { "Standard" } }.map { it.key to it.value.size }.sortedByDescending { it.second } }
@@ -245,7 +246,7 @@ fun TheaterStatsSection(movies: List<Movie>) {
         Spacer(Modifier.height(10.dp))
         Text("Formats here", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         val fmax = formats.maxOfOrNull { it.second } ?: 1
-        formats.forEach { BarRow(it.first, it.second, fmax, formatColor(it.first)) }
+        formats.forEach { f -> BarRow(f.first, f.second, fmax, formatColor(f.first)) { visitsOf = "${f.first} at $sel" to list.filter { it.format.ifBlank { "Standard" } == f.first } } }
         if (totalScreens in 1..60) {
             val missing = (1..totalScreens).filter { (screenVisits[it] ?: 0) == 0 }
             val smax = (screenVisits.values.maxOrNull() ?: 1).coerceAtLeast(1)
@@ -281,7 +282,7 @@ fun TheaterStatsSection(movies: List<Movie>) {
             Spacer(Modifier.height(10.dp))
             Text("By year", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             val ymax = years.maxOf { it.second }
-            years.forEach { BarRow(it.first, it.second, ymax, Orange) }
+            years.forEach { yr -> BarRow(yr.first, yr.second, ymax, Orange) { visitsOf = "$sel in ${yr.first}" to list.filter { it.date.startsWith(yr.first) } } }
         }
         openScreen?.let { n ->
             val seen = list.filter { it.screen == n }.sortedByDescending { it.date }
@@ -291,7 +292,7 @@ fun TheaterStatsSection(movies: List<Movie>) {
                 text = {
                     LazyColumn {
                         items(seen, key = { it.id }) { m ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { openScreen = null; onOpen(m) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(nice(m.date), color = Muted, fontSize = 13.sp, modifier = Modifier.width(96.dp))
                                 Text(m.title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             }
@@ -302,4 +303,5 @@ fun TheaterStatsSection(movies: List<Movie>) {
             )
         }
     }
+    visitsOf?.let { (title, l) -> VisitsPopup("$title · ${l.size}", l, onOpen) { visitsOf = null } }
 }

@@ -94,12 +94,13 @@ fun ConcessionsEditor(bought: Boolean, onBought: (Boolean) -> Unit, rows: Mutabl
 
 /** Stats: how often you bought, how much, and how it was paid — kept apart from tickets and membership. */
 @Composable
-fun ConcessionsSection(movies: List<Movie>) {
+fun ConcessionsSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
     val bought = remember(movies) { movies.filter { it.concItems().isNotEmpty() } }
     if (bought.isEmpty()) return
     val years = remember(bought) { bought.mapNotNull { it.date.take(4).toIntOrNull() }.distinct().sortedDescending() }
     var year by rememberSaveable { mutableIntStateOf(0) }
     var showAll by rememberSaveable { mutableStateOf(false) }
+    var showBought by remember { mutableStateOf(false) }
     val sel = if (year == 0 || year in years) year else 0
     val inYear = remember(bought, sel) { if (sel == 0) bought else bought.filter { it.date.startsWith("$sel") } }
     val items = remember(inYear) { inYear.flatMap { v -> v.concItems().map { v to it } } }
@@ -129,7 +130,7 @@ fun ConcessionsSection(movies: List<Movie>) {
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Tile("Times bought", "${inYear.size}", Orange, Modifier.weight(1f))
+            Tile("Times bought", "${inYear.size}", Orange, Modifier.weight(1f), onClick = { showBought = true })
             Tile("Total spent", money(total), Gold, Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
@@ -170,7 +171,7 @@ fun ConcessionsSection(movies: List<Movie>) {
         Spacer(Modifier.height(10.dp))
         Text("Purchases", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         shown.forEach { m ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onOpen(m) }.padding(vertical = 6.dp)) {
                 Row {
                     Text(prettyDate(m.date) + " · " + m.title, color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
                     Text(money(m.concItems().sumOf { it.price }), color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -186,4 +187,11 @@ fun ConcessionsSection(movies: List<Movie>) {
         if (list.size > 6) Text(if (showAll) "Show fewer" else "Show all ${list.size} purchases", color = Blue, fontSize = 13.sp,
             modifier = Modifier.clickable { showAll = !showAll }.padding(top = 6.dp))
     }
+    // the visits snacks were bought on, with what they cost; tap one to open it
+    if (showBought) TiePopup(
+        "Times bought · ${inYear.size}",
+        list.map { m -> TieItem(m.title, "${prettyDate(m.date)}, ${m.date.take(4)} · ${money(m.concItems().sumOf { it.price })} · " +
+            m.concItems().joinToString(", ") { it.what.ifBlank { "Concessions" } }, m) },
+        note = "Newest first · tap one to open it", limit = 10, onOpen = onOpen
+    ) { showBought = false }
 }

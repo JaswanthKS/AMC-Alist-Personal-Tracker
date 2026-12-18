@@ -129,3 +129,16 @@ internal fun TiedTailLine(hidden: List<TieItem>, line: String, popupTitle: Strin
     )
     if (open) TiePopup(popupTitle, hidden, note = null) { open = false }
 }
+
+/** "Sat, Dec 19, 2026 · AMC Lincoln Square 13 · IMAX 70mm", the second line of a visit in a popup. */
+internal fun visitLine(m: Movie): String =
+    listOf("${prettyDate(m.date)}, ${m.date.take(4)}", m.theater, m.format.ifBlank { "Standard" }).filter { it.isNotBlank() }.joinToString(" · ")
+
+/** A popup of visits behind a number or a bar, newest first; tap one to open its movie page. */
+@Composable
+internal fun VisitsPopup(title: String, visits: List<Movie>, onOpen: (Movie) -> Unit, onDismiss: () -> Unit) {
+    TiePopup(
+        title, visits.sortedWith(newestFirst).map { TieItem(it.title, visitLine(it), it) },
+        note = "Newest first · tap one to open it", limit = 10, onOpen = onOpen, onDismiss = onDismiss
+    )
+}

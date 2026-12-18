@@ -658,6 +658,9 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
     LaunchedEffect(scrollToTop) { if (scrollToTop > 0) scroll.animateScrollTo(0) }
     var addSub by remember { mutableStateOf(false) }
     var editPrice by remember { mutableStateOf(false) }
+    // a tapped number or bar: its title and the visits behind it
+    var visitsOf by remember { mutableStateOf<Pair<String, List<Movie>>?>(null) }
+    val amcVisits = remember(movies) { movies.filter { it.amc } }
     val s = remember(movies, subs, options) {
         computeStats(movies, subs, options.filter { it.type == OptType.THEATER }.map { it.value }, options.filter { it.type == OptType.FORMAT }.map { it.value })
     }
@@ -757,7 +760,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
                 note = "${s.giftCardMovies} on a gift card, ${s.voucherMovies} with a voucher, newest first. Tap one to open it.",
                 limit = Int.MAX_VALUE, onOpen = onOpen) { openMoneyList = null }
         }
-        ConcessionsSection(movies)
+        ConcessionsSection(movies, onOpen)
 
         }
         StatPage(0, stab) {
@@ -794,7 +797,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         val shownFormats = allFormats.take(4)
         if (shownFormats.isNotEmpty()) Section("Formats", Blue) {
             val max = shownFormats.first().second
-            shownFormats.forEach { BarRow(it.first.ifBlank { "—" }, it.second, max, formatColor(it.first)) }
+            shownFormats.forEach { f -> BarRow(f.first.ifBlank { "—" }, f.second, max, formatColor(f.first)) { visitsOf = f.first to amcVisits.filter { it.format == f.first } } }
             // formats left out that tie with the 4th
             val hidden = allFormats.tiedPastCap(shownFormats.size) { it.second }
             val n = shownFormats.last().second
@@ -819,14 +822,14 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         StatPage(2, stab) {
         Section("Theaters", Red) {
             val max = s.byTheater.maxOfOrNull { it.second } ?: 1
-            s.byTheater.forEach { BarRow(it.first.ifBlank { "—" }, it.second, max, Red) }
+            s.byTheater.forEach { t -> BarRow(t.first.ifBlank { "—" }, t.second, max, Red) { visitsOf = t.first to amcVisits.filter { it.theater == t.first } } }
         }
         Section("Formats", Blue) {
             val max = s.byFormat.maxOfOrNull { it.second } ?: 1
-            s.byFormat.forEach { BarRow(it.first.ifBlank { "—" }, it.second, max, formatColor(it.first)) }
+            s.byFormat.forEach { f -> BarRow(f.first.ifBlank { "—" }, f.second, max, formatColor(f.first)) { visitsOf = f.first to amcVisits.filter { it.format == f.first } } }
         }
-        TheaterStatsSection(movies)
-        LanguageSection(movies)
+        TheaterStatsSection(movies, onOpen)
+        LanguageSection(movies, onOpen)
         FormatYearSection(movies, options.filter { it.type == OptType.FORMAT }.map { it.value })
         Section("Average ticket by format", Gold) {
             s.avgTicketByFormat.forEach { (f, avg) ->
@@ -841,7 +844,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         }
         StatPage(3, stab) {
         StreaksSection(movies, onOpen)
-        HabitsSection(movies)
+        HabitsSection(movies, onOpen)
         MultiMovieDaysSection(movies)
         Section("Movies per month", Orange) {
             val months = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")
@@ -850,9 +853,15 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
                 val max = (arr.maxOrNull() ?: 1).coerceAtLeast(1)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
                     Text("$y", Modifier.width(44.dp), fontSize = 12.sp, color = Muted)
-                    arr.forEach { c ->
+                    arr.forEachIndexed { mi, c ->
                         val color = if (c == 0) Surface2 else lerp(Color(0xFF7A2A3A), Gold, c.toFloat() / max)
-                        Box(Modifier.weight(1f).height(26.dp).padding(1.5.dp).clip(RoundedCornerShape(5.dp)).background(color), contentAlignment = Alignment.Center) {
+                        // tap a month to list its movies
+                        val prefix = String.format(Locale.US, "%04d-%02d", y, mi + 1)
+                        Box(Modifier.weight(1f).height(26.dp).padding(1.5.dp).clip(RoundedCornerShape(5.dp)).background(color)
+                            .then(if (c > 0) Modifier.clickable {
+                                visitsOf = (java.time.Month.of(mi + 1).getDisplayName(java.time.format.TextStyle.FULL, Locale.US) + " $y") to
+                                    amcVisits.filter { it.date.startsWith(prefix) }
+                            } else Modifier), contentAlignment = Alignment.Center) {
                             if (c > 0) Text("$c", fontSize = 10.sp, color = if (c * 2 > max) Color.Black else Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -863,7 +872,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         StatPage(4, stab) {
         RecordsSection(movies, onOpen)
         YearCompareSection(movies, subs, vm)
-        FilmStatsSection(movies, vm)
+        FilmStatsSection(movies, vm, onOpen)
         }
         StatPage(1, stab) {
         Section("Membership payments", Purple) {
@@ -899,6 +908,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
     }
     }
     if (addSub) SubDialog(onSave = { vm.saveSub(it); addSub = false }, onDismiss = { addSub = false })
+    visitsOf?.let { (title, list) -> VisitsPopup("$title · ${list.size} visit${if (list.size == 1) "" else "s"}", list, onOpen) { visitsOf = null } }
 }
 
 /**
@@ -983,8 +993,9 @@ fun Section(title: String, accent: Color, content: @Composable ColumnScope.() ->
 }
 
 @Composable
-fun BarRow(label: String, count: Int, max: Int, color: Color) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+fun BarRow(label: String, count: Int, max: Int, color: Color, onClick: (() -> Unit)? = null) {
+    // a bar with visits behind it can be tapped to list them
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(if (onClick != null && count > 0) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 4.dp)) {
         Row {
             Text(label, color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Text("$count", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -1198,6 +1209,38 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
         screen = if (sure) best!!.key.toString() else ""
         screenAuto = sure
     }
+    // the same movie already logged on the same day at the same showtime (easy to do when tickets are logged ahead)
+    fun duplicateOf(): Movie? {
+        val key = normTitle(title)
+        if (key.isEmpty()) return null
+        return existing.firstOrNull { o ->
+            o.id != (initial?.id ?: 0L) && o.date == date && normTitle(o.title) == key &&
+                (showtime.isBlank() || o.showtime.isBlank() || o.showtime == showtime)
+        }
+    }
+    var dupOf by remember { mutableStateOf<Movie?>(null) }
+    var dupClose by remember { mutableStateOf<CloseSheet?>(null) }
+    dupOf?.let { d ->
+        AlertDialog(
+            onDismissRequest = { dupOf = null },
+            title = { Text("Already logged") },
+            text = {
+                Text(
+                    "${d.title} is already in your log for ${prettyDate(d.date)}" +
+                        (if (d.showtime.isNotBlank()) " at ${prettyTime(d.showtime)}" else "") +
+                        (if (d.theater.isNotBlank()) " (${d.theater})" else "") + ".\n\nSave this one as well?"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val c = dupClose
+                    dupOf = null
+                    build()?.let { visit -> c?.invoke { onSave(visit) } }
+                }) { Text("Save anyway") }
+            },
+            dismissButton = { TextButton(onClick = { dupOf = null }) { Text("Don't save") } }
+        )
+    }
     if (showMissing) AlertDialog(
         onDismissRequest = { showMissing = false },
         title = { Text("Before saving") },
@@ -1225,7 +1268,8 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
             Button(
                 onClick = {
                     if (missing.isNotEmpty() && title.isNotBlank()) { triedSave = true; showMissing = true }
-                    else build()?.let { visit -> close { onSave(visit) } }
+                    else duplicateOf()?.let { d -> dupClose = close; dupOf = d }
+                        ?: build()?.let { visit -> close { onSave(visit) } }
                 }, enabled = title.isNotBlank(),
                 shape = RoundedCornerShape(50), contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary),

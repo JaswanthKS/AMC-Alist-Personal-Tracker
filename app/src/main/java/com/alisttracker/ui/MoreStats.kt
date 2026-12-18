@@ -62,12 +62,13 @@ private fun SubHead(text: String) {
 
 /** Movies per language, for all time or one year. */
 @Composable
-fun LanguageSection(movies: List<Movie>) {
+fun LanguageSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
     if (movies.isEmpty()) return
     val years = remember(movies) { yearsOf(movies) }
     var year by rememberSaveable { mutableIntStateOf(0) }
     val sel = if (year in years) year else 0
     val list = remember(movies, sel) { movies.inYear(sel) }
+    var langOpen by remember { mutableStateOf<String?>(null) }
     val langs: List<Pair<String, Int>> = remember(list) {
         list.groupBy { it.language.trim().ifBlank { "Not set" } }.map { e -> e.key to e.value.size }.sortedByDescending { p -> p.second }
     }
@@ -78,7 +79,7 @@ fun LanguageSection(movies: List<Movie>) {
             Text("No movies in $sel", color = Muted, fontSize = 13.sp)
         } else {
             val max = langs.first().second
-            langs.forEach { p -> BarRow("${p.first} · ${p.second * 100 / list.size}%", p.second, max, Teal) }
+            langs.forEach { p -> BarRow("${p.first} · ${p.second * 100 / list.size}%", p.second, max, Teal) { langOpen = p.first } }
             if (sel == 0 && years.size > 1) {
                 SubHead("By year")
                 years.forEach { y ->
@@ -92,6 +93,8 @@ fun LanguageSection(movies: List<Movie>) {
             }
         }
     }
+    langOpen?.let { lang -> list.filter { it.language.trim().ifBlank { "Not set" } == lang }.let { l ->
+        VisitsPopup("$lang · ${if (sel == 0) "all time" else "$sel"} · ${l.size}", l, onOpen) { langOpen = null } } }
 }
 
 private val SLOTS = listOf("Morning (before noon)", "Afternoon (12–5 PM)", "Evening (5–9 PM)", "Late night (after 9 PM)")
@@ -105,7 +108,7 @@ private fun slotOf(t: LocalTime): Int = when {
 
 /** Which weekdays and showtimes you go for. */
 @Composable
-fun HabitsSection(movies: List<Movie>) {
+fun HabitsSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
     if (movies.isEmpty()) return
     val years = remember(movies) { yearsOf(movies) }
     var year by rememberSaveable { mutableIntStateOf(0) }
@@ -129,6 +132,7 @@ fun HabitsSection(movies: List<Movie>) {
         bySlot.indices.filter { bySlot[it] > 0 }.toList().allMaxBy { bySlot[it] }.sortedWith(compareBy(newestFirst) { i: Int -> last[i]!! })
     }
     var openHabit by remember { mutableStateOf<String?>(null) }
+    var habitVisits by remember { mutableStateOf<Pair<String, List<Movie>>?>(null) }
     fun dayName(i: Int) = DayOfWeek.of(i + 1).getDisplayName(TextStyle.FULL, Locale.US)
     Section("Watching habits", Purple) {
         YearChips(years, sel, Purple) { year = it }
@@ -149,7 +153,9 @@ fun HabitsSection(movies: List<Movie>) {
             Text("Fri–Sun: ${weekend * 100 / dayTotal}% of visits · Mon–Thu: ${100 - weekend * 100 / dayTotal}%", color = Muted, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             val dmax = byDay.maxOrNull() ?: 1
-            for (i in 0 until 7) BarRow(DayOfWeek.of(i + 1).getDisplayName(TextStyle.FULL, Locale.US), byDay[i], dmax, Purple)
+            for (i in 0 until 7) BarRow(dayName(i), byDay[i], dmax, Purple) {
+                habitVisits = "${dayName(i)}s" to list.filter { m -> ld(m.date)?.dayOfWeek?.value == i + 1 }
+            }
             if (slotTotal > 0) {
                 val topSlot = slotTies.firstOrNull() ?: 0
                 Spacer(Modifier.height(12.dp))
@@ -164,7 +170,9 @@ fun HabitsSection(movies: List<Movie>) {
                 }
                 Spacer(Modifier.height(8.dp))
                 val smax = bySlot.maxOrNull() ?: 1
-                for (i in 0 until 4) BarRow(SLOTS[i], bySlot[i], smax, Blue)
+                for (i in 0 until 4) BarRow(SLOTS[i], bySlot[i], smax, Blue) {
+                    habitVisits = SLOTS[i] to list.filter { m -> lt(m.showtime)?.let { slotOf(it) } == i }
+                }
                 if (slotTotal < dayTotal) Text("${dayTotal - slotTotal} visits have no showtime saved", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }
@@ -175,6 +183,7 @@ fun HabitsSection(movies: List<Movie>) {
         "slot" -> if (slotTies.isNotEmpty()) TiePopup("Favorite showtime · ${plural(bySlot[slotTies.first()], "visit")}",
             slotTies.map { TieItem(SLOTS[it], "${bySlot[it] * 100 / slotTotal.coerceAtLeast(1)}% of visits") }) { openHabit = null }
     }
+    habitVisits?.let { (title, l) -> VisitsPopup("$title · ${l.size}", l, onOpen) { habitVisits = null } }
 }
 
 /** One personal record. [ties] lists every entry that shares it, newest first; the row shows the first. */
@@ -373,7 +382,7 @@ private fun FactCell(f: Fact, wins: Boolean, modifier: Modifier, onOpen: () -> U
 
 /** Hours in the theater, favorite genres, directors and actors — from the TMDB details of each movie. */
 @Composable
-fun FilmStatsSection(movies: List<Movie>, vm: MainVM) {
+fun FilmStatsSection(movies: List<Movie>, vm: MainVM, onOpen: (Movie) -> Unit = {}) {
     if (movies.isEmpty()) return
     val infos by vm.infos.collectAsState()
     val progress by vm.infoProgress.collectAsState()
@@ -408,6 +417,7 @@ fun FilmStatsSection(movies: List<Movie>, vm: MainVM) {
     val longest = withTime.allMaxBy { infos[it.title]?.runtime ?: 0 }
     val shortest = withTime.allMinBy { infos[it.title]?.runtime ?: 0 }
     var openRuntime by remember { mutableStateOf<String?>(null) }
+    var filmVisits by remember { mutableStateOf<Pair<String, List<Movie>>?>(null) }
 
     Section("Hours, genres & people", Teal) {
         YearChips(years, sel, Teal) { year = it }
@@ -427,21 +437,21 @@ fun FilmStatsSection(movies: List<Movie>, vm: MainVM) {
             if (genres.isNotEmpty()) {
                 SubHead("Top genres (visits)")
                 val max = genres.first().second
-                genres.forEach { p -> BarRow(p.first, p.second, max, Teal) }
+                genres.forEach { p -> BarRow(p.first, p.second, max, Teal) { filmVisits = p.first to known.filter { infos[it.title]?.genres?.contains(p.first) == true } } }
                 val hidden = allGenres.tiedPastCap(genres.size) { it.second }
                 TiedTailLine(hidden.map { TieItem(it.first) }, "+${hidden.size} more with ${plural(genres.last().second, "visit")}", "Genres · ${plural(genres.last().second, "visit")}")
             }
             if (directors.isNotEmpty()) {
                 SubHead("Most-watched directors (movies)")
                 val max = directors.first().second
-                directors.forEach { p -> BarRow(p.first, p.second, max, Gold) }
+                directors.forEach { p -> BarRow(p.first, p.second, max, Gold) { filmVisits = p.first to uniq.filter { infos[it.title]?.directors?.contains(p.first) == true }.map { lastSeen[it.title] ?: it } } }
                 val hidden = allDirectors.tiedPastCap(directors.size) { it.second }
                 TiedTailLine(hidden.map { TieItem(it.first) }, "+${hidden.size} more with ${plural(directors.last().second, "movie")}", "Directors · ${plural(directors.last().second, "movie")}")
             }
             if (actors.isNotEmpty()) {
                 SubHead("Actors you see most (movies)")
                 val max = actors.first().second
-                actors.forEach { p -> BarRow(p.first, p.second, max, Purple) }
+                actors.forEach { p -> BarRow(p.first, p.second, max, Purple) { filmVisits = p.first to uniq.filter { infos[it.title]?.cast?.contains(p.first) == true }.map { lastSeen[it.title] ?: it } } }
                 val hidden = allActors.tiedPastCap(actors.size) { it.second }
                 TiedTailLine(hidden.map { TieItem(it.first) }, "+${hidden.size} more with ${plural(actors.last().second, "movie")}", "Actors · ${plural(actors.last().second, "movie")}")
             }
@@ -455,8 +465,10 @@ fun FilmStatsSection(movies: List<Movie>, vm: MainVM) {
     openRuntime?.let { which ->
         val ties = if (which == "Longest") longest else shortest
         val len = hm(ties.firstOrNull()?.let { infos[it.title]?.runtime } ?: 0)
-        TiePopup("$which · $len", ties.map { m -> TieItem(m.title, "Last seen ${dayText((lastSeen[m.title] ?: m).date)}") }) { openRuntime = null }
+        TiePopup("$which · $len", ties.map { m -> TieItem(m.title, "Last seen ${dayText((lastSeen[m.title] ?: m).date)}", lastSeen[m.title] ?: m) },
+            onOpen = onOpen) { openRuntime = null }
     }
+    filmVisits?.let { (title, l) -> VisitsPopup("$title · ${l.size}", l, onOpen) { filmVisits = null } }
 }
 
 /** "Longest: Oppenheimer · 3h 0m", plus "+N more" when other movies run exactly as long. */
