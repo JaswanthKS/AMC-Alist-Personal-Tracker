@@ -7,6 +7,7 @@ app/src/main/java/com/alisttracker/
 ├── MainActivity.kt        Entry point and MainVM, the one ViewModel that exposes data to the UI
 ├── MonthWidget.kt         Home screen widget (this month's visits and savings)
 ├── ReleaseReminders.kt    Watchlist release reminders, scheduled with WorkManager
+├── Reminders.kt           "How was it?" rating prompts after booked shows and the Wednesday streak reminder
 ├── data/
 │   ├── Data.kt            Room entities (movies, watchlist, options, subscription payments), DAO and database
 │   ├── Cloud.kt           Google sign-in (Credential Manager) and Firestore sync (CloudSync)
@@ -20,6 +21,7 @@ app/src/main/java/com/alisttracker/
     ├── Screens.kt         App shell, Log, Stats overview, Lists and the movie form
     ├── Stats.kt           Numbers behind the Stats pages
     ├── Insights.kt, MoreStats.kt, Concessions.kt, Charts.kt, MultiPerDay.kt, FormatFilter.kt
+    ├── Ties.kt            Ties in stats ("+N more" and the popup) and the visits popup behind bars and tiles
     │                      Sections of the Stats pages
     ├── Detail.kt          Movie page with the poster-colored fade
     ├── Rewind.kt, YearCard.kt, ShareCard.kt, Stub.kt   Year in review, share cards and ticket stubs

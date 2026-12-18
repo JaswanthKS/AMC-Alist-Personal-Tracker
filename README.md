@@ -17,7 +17,7 @@
 
 ## Overview
 
-[Android build](app/build.gradle.kts) · **1.3.1** (code 16) · [Development changes](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md)
+[Android build](app/build.gradle.kts) · **1.4.0** (code 18) · [Development changes](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md)
 
 Built as a personal replacement for an Excel tracker. Log every visit, see how much the membership has paid for itself, and look back on your year in movies. Sign in with Google and your data syncs to your own private cloud account, so it follows you across phones and works offline.
 
@@ -40,6 +40,8 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Smart title search**: suggestions come from your own history first, then from every film TMDB knows, with poster and year.
 - **Full-screen log form**: pick date, showtime, theater, format, language, A-List type and swag with a tap, and see the total as you type.
 - **Add-your-own options**: theaters, formats, languages and swag lists grow as you use them, and the Lists tab shows one list at a time with how often each item is used.
+- **Booked visits**: tickets logged ahead are marked Booked in the log until the showtime passes.
+- **Duplicate check**: saving the same movie on the same day and showtime twice asks first.
 - **Filters**: a bottom sheet of filter chips for rating, year, format, language, ticket type (A-List / Gift card / Voucher / Paid), 3D and rewatched movies.
 - **This A-List week**: tickets used of the weekly four, counted Friday to Thursday the way AMC does, booked ones included.
 - **Welcome for new accounts**: add your AMC theaters and your plan's price and charge day; new accounts start with AMC's formats, not anyone else's lists.
@@ -51,7 +53,9 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Savings**: A-List value vs. membership cost, value per $1, and whether each month paid for itself.
 - **Five pages**: Overview, Money, Theaters, Habits and Films, so nothing is buried in one long scroll. Tapping Stats again scrolls back to the top.
 - **Breakdowns**: theaters, formats, languages, screens, average ticket by format, and a monthly heatmap.
-- **Habits and records**: streaks, busiest days, multi-movie days, year vs. year, and per-film stats.
+- **Habits and records**: streaks counted in A-List weeks (Friday to Thursday), busiest days, multi-movie days, year vs. year, and per-film stats.
+- **Ties**: when several movies, days or months share a record, the newest shows with "+N more", and a tap lists them all.
+- **Tap to see the movies**: tiles, bars, months and milestones open a list of the visits behind them, and each visit opens its movie page; back returns to the same spot.
 - **Membership**: payments added automatically each month, with an editable current price that never changes past entries.
 
 ### Sharing and extras
@@ -59,6 +63,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Ticket stub**: shareable high-resolution card for any visit, in three styles (Classic, Poster, Paper).
 - **Movie detail**: poster, cast, rating and overview from TMDB, with a fade taken from the poster's colors on every look.
 - **Watchlist**: search TMDB, add movies, get release reminders, and convert a title into a logged visit.
+- **Reminders**: a "How was it?" notification after a booked show (showtime + ads + the movie's length), and a Wednesday reminder when the A-List week has no movie yet. Both can be turned off in Settings.
 - **Home screen widget**: this month's visits and savings at a glance.
 - **Backup and sync**: JSON backup and restore, styled Excel export, duplicate finder, and Google sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes.
 
@@ -85,7 +90,7 @@ Add images to docs/screenshots and list them here, for example:
 | UI | Jetpack Compose, Material 3 |
 | Storage | Room (on device) |
 | Sync | Firebase Authentication (Google sign-in) and Firestore |
-| Background work | WorkManager (release reminders) |
+| Background work | WorkManager (release, rating and streak reminders) |
 | Images | Coil |
 | Movie data | TMDB API |
 | SDK | Min 26 (Android 8.0), target 36 |
@@ -109,6 +114,8 @@ The debug build installs as **A-List DEV** (`com.alisttracker.dev`) with its own
 ```bash
 ./gradlew testDebugUnitTest
 ```
+
+CI runs the tests and builds a debug APK on every push to `main` and `feature/**` branches, and on pull requests.
 
 ## Release build
 

@@ -30,7 +30,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Development
 - CI also builds and tests `feature/**` branches. New unit tests cover tied stats, A-List week streaks, booked visits and the reminder times.
 
-## [1.3.2] - Unreleased
+## [1.3.2] - Not released on its own (ships in 1.4.0)
 
 ### Added
 - **Rewatches keep your rating.** Logging a movie you have rated before starts the stars at your last rating for it ("from last time"); tap a star to change it.
@@ -44,7 +44,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Stats month card** now says how many movies you saw and how many of them were on A-List ("16 movies · 11 on A-List"); vouchers and paid tickets were left out of the old count, which only covers the A-List tickets the savings are worked out from.
 - Tied top-rated movies are ranked by how often you saw them, then by most recent; the Year Card uses the same order.
 
-## [1.3.1] - Unreleased
+## [1.3.1] - 2026-12-09
 
 ### Moved
 - **Own Firebase project.** A-List Tracker now signs in and syncs through its own Firebase project ("A-List Tracker"), no longer the one it shared with Budget Tracker, so Google's sign-in screen and emails show the right name. Everyone signs in once after updating; the movies on the phone upload to the new project by themselves. The database rules are in `firestore.rules`.
