@@ -278,11 +278,13 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                                 Spacer(Modifier.height(12.dp))
                                 Text("Ads and trailers before the movie", fontSize = 14.sp, color = Ink)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedButton(onClick = { adsMin = (adsMin - 5).coerceAtLeast(0); com.alisttracker.Reminders.setAdsMinutes(ctx, adsMin) }, enabled = adsMin > 0) { Text("−") }
+                                    OutlinedButton(onClick = { adsMin = (adsMin - 5).coerceAtLeast(0); com.alisttracker.Reminders.setAdsMinutes(ctx, adsMin)
+                                        com.alisttracker.Reminders.syncRatePrompts(ctx, vm.movies.value, vm.runtimes.value) }, enabled = adsMin > 0) { Text("−") }
                                     Text("$adsMin min", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 16.dp))
-                                    OutlinedButton(onClick = { adsMin = (adsMin + 5).coerceAtMost(45); com.alisttracker.Reminders.setAdsMinutes(ctx, adsMin) }, enabled = adsMin < 45) { Text("+") }
+                                    OutlinedButton(onClick = { adsMin = (adsMin + 5).coerceAtMost(45); com.alisttracker.Reminders.setAdsMinutes(ctx, adsMin)
+                                        com.alisttracker.Reminders.syncRatePrompts(ctx, vm.movies.value, vm.runtimes.value) }, enabled = adsMin < 45) { Text("+") }
                                 }
-                                Text("AMC usually runs 20–30 minutes. Applies to visits you log from now on.", fontSize = 12.sp, color = Muted)
+                                Text("AMC usually runs 20–30 minutes.", fontSize = 12.sp, color = Muted)
                             }
                         }
                         SetCard {

@@ -2,9 +2,15 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
-## [1.3.3] - Unreleased
+## [1.4.0] - Unreleased
 
 ### Added
+- **Rate after the show.** A movie you log ahead gets one "How was it?" notification once it should be over: showtime + ads (25 minutes by default) + the movie's length (3 hours when unknown) + 10 minutes. A time between 1 AM and 8 AM waits until 9 AM. Tapping it opens a star sheet for that visit. No notification when the visit is already rated, was logged after the movie, or was deleted; changing the showtime moves it.
+- **Wednesday streak reminder.** At 6 PM on Wednesday, if there's no movie yet in this A-List week (Friday to Thursday), a reminder to watch one by Thursday and keep your streak.
+- **Settings → Reminders** turns either reminder off, sets the minutes of ads, and asks for notification permission when it's off.
+- **Booked** after the date and time in the Log for visits still to come.
+- **Already logged?** Log a visit asks before saving the same movie on the same day and showtime as a visit already in your log.
+- **Tap a bar or a month in Stats** to list its visits: theaters, formats, languages, weekdays, showtimes, genres, directors and actors, Movies per month, and the formats and years in Theater stats. Times bought and each concession purchase open too.
 - **Stats → Money:** tap Out of pocket or Gift card + voucher to see which visits they count (movie, date, theater, price); tap one to open its movie page.
 - **Stats → Habits → Milestones** now show the movie, date and theater for each milestone (First movie, Movie #10…); tap one to open its movie page.
 - A Personal record held by one movie (most expensive ticket, earliest or latest showtime, biggest concession run, most-watched movie) opens that movie when tapped, and so does each movie in a tie popup.
@@ -20,6 +26,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - The current week streak skipped this week when you had logged a visit for a later week; it now counts back from this A-List week and says how many weeks are already booked ahead.
 - "Days since your last movie" counts from your last movie already watched, not one booked for later.
 - Best month in Savings by year showed "+-$…" when the best month was still behind.
+
+### Development
+- CI also builds and tests `feature/**` branches. New unit tests cover tied stats, A-List week streaks, booked visits and the reminder times.
 
 ## [1.3.2] - Unreleased
 
