@@ -5,32 +5,24 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [1.4.0] - Unreleased
 
 ### Added
-- **Rate after the show.** A movie you log ahead gets one "How was it?" notification once it should be over: showtime + ads (25 minutes by default) + the movie's length (3 hours when unknown) + 10 minutes. A time between 1 AM and 8 AM waits until 9 AM. Tapping it opens a star sheet for that visit. No notification when the visit is already rated, was logged after the movie, or was deleted; changing the showtime moves it.
-- **Wednesday streak reminder.** At 6 PM on Wednesday, if there's no movie yet in this A-List week (Friday to Thursday), a reminder to watch one by Thursday and keep your streak.
-- **Settings → Reminders** turns either reminder off, sets the minutes of ads, and asks for notification permission when it's off.
-- **Booked** after the date and time in the Log for visits still to come.
-- **Already logged?** Log a visit asks before saving the same movie on the same day and showtime as a visit already in your log.
-- **Tap a bar or a month in Stats** to list its visits: theaters, formats, languages, weekdays, showtimes, genres, directors and actors, Movies per month, and the formats and years in Theater stats. Times bought and each concession purchase open too.
-- **Stats → Money:** tap Out of pocket or Gift card + voucher to see which visits they count (movie, date, theater, price); tap one to open its movie page.
-- **Stats → Habits → Milestones** now show the movie, date and theater for each milestone (First movie, Movie #10…); tap one to open its movie page.
-- A Personal record held by one movie (most expensive ticket, earliest or latest showtime, biggest concession run, most-watched movie) opens that movie when tapped, and so does each movie in a tie popup.
-- Back from a movie page opened in Stats returns to the same stats page and spot.
+- **Rate after the show**: a visit logged ahead gets one "How was it?" notification when the movie should be over (showtime + ads + running time + 10 minutes; between 1 and 8 AM it waits until 9 AM). Tapping it opens a star sheet. Rated, deleted or after-the-fact visits get none, and a new showtime moves it.
+- **Wednesday streak reminder** at 6 PM when the A-List week (Friday to Thursday) has no movie yet.
+- **Settings → Reminders**: turn either reminder off, set the minutes of ads (25 by default) and allow notifications.
+- **Booked** in the Log for visits still to come.
+- **Duplicate check**: Log a visit asks before saving the same movie, day and showtime twice.
+- **Tap to see the movies** in Stats: Out of pocket, Gift card + voucher, Times bought, milestones, Movies per month and every theater, format, language, weekday, showtime, genre, director and actor bar list their visits. A visit, or a record held by one movie, opens its movie page, and back returns to the same spot.
 
 ### Changed
-- **Ties show everywhere.** Any stat that names one winner now keeps every entry that shares it. The row shows the most recent one plus "+N more", and tapping it opens a popup listing them all, newest first (top 5, then Show all). This covers every Personal record (biggest month, biggest week, most in one day, most-watched movie, most expensive ticket, best month for free tickets, earliest and latest showtime, biggest concession run), Year vs year (top format, top theater, busiest month), favorite day and showtime, best streak, longest gap, best savings month, longest and shortest movie, the Overview top format tile, and the recap's busiest day, busiest month, favorite format and top theater.
-- Lists cut to their top rows (Overview formats, top genres, directors, actors, most-bought concessions) add a "+N more with …" line when rows left out tie with the last one shown.
-- The Year Card names tied stats on the picture ("IMAX & Dolby Cinema (12)" or "IMAX +2 more (12)").
-- **Streaks count A-List weeks** (Friday to Thursday) instead of Monday to Sunday, on Habits and the Overview "Best streak" tile, which now use the same count. Biggest week in Personal records uses A-List weeks too.
+- **Ties show everywhere**: a stat that names one winner (personal records, year vs year, favorite day and showtime, best streak, longest gap, best savings month, longest and shortest movie, top format, recap highlights) shows the newest plus "+N more", and a tap lists them all. Shortened lists say when more rows tie with the last one shown, and the Year Card names ties on the picture.
+- **Streaks and Biggest week count A-List weeks** (Friday to Thursday) instead of Monday to Sunday, and the Overview tile now matches Habits.
+- CI builds and tests `feature/**` branches too, with new unit tests for ties, streaks, booked visits and reminder times.
 
 ### Fixed
-- The current week streak skipped this week when you had logged a visit for a later week; it now counts back from this A-List week and says how many weeks are already booked ahead.
-- "Days since your last movie" counts from your last movie already watched, not one booked for later.
-- Best month in Savings by year showed "+-$…" when the best month was still behind.
+- The week streak skipped the current week when a later visit was booked; it now also says how many weeks are booked ahead.
+- "Days since your last movie" ignores visits booked for later.
+- Best month in Savings by year showed "+-$" when that month was still behind.
 
-### Development
-- CI also builds and tests `feature/**` branches. New unit tests cover tied stats, A-List week streaks, booked visits and the reminder times.
-
-## [1.3.2] - Not released on its own (ships in 1.4.0)
+## 1.3.2 - Released as part of 1.4.0
 
 ### Added
 - **Rewatches keep your rating.** Logging a movie you have rated before starts the stars at your last rating for it ("from last time"); tap a star to change it.
@@ -46,9 +38,6 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [1.3.1] - 2026-12-09
 
-### Moved
-- **Own Firebase project.** A-List Tracker now signs in and syncs through its own Firebase project ("A-List Tracker"), no longer the one it shared with Budget Tracker, so Google's sign-in screen and emails show the right name. Everyone signs in once after updating; the movies on the phone upload to the new project by themselves. The database rules are in `firestore.rules`.
-
 ### Added
 - **Welcome sheet** on a new account's first start: add the AMC theaters you go to, and your A-List plan's monthly price and charge day. Your latest payment is recorded and the rest follow every month. Skip leaves it all for later.
 - **Charge day**: membership payments are added on your own billing day instead of always the 30th (Stats → Money → Change price or day). Accounts that never set one keep the 30th.
@@ -56,6 +45,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - An empty Log says so, with a Log a movie button, and a search or filter with no results offers to clear it.
 
 ### Changed
+- **Own Firebase project.** A-List Tracker now signs in and syncs through its own Firebase project ("A-List Tracker"), no longer the one it shared with Budget Tracker, so Google's sign-in screen and emails show the right name. Everyone signs in once after updating; the movies on the phone upload to the new project by themselves. The database rules are in `firestore.rules`.
 - **New accounts start with their own lists**: AMC's formats (Standard, IMAX, IMAX 70mm, 70mm, Dolby Cinema, Prime, XL, Laser at AMC, ScreenX, 4DX), English, and the usual freebies, with no theaters until you add yours. Accounts that already have lists are not touched.
 - A new visit's fee starts at the fee of your latest AMC visit rather than a fixed $2.19.
 - **Log a visit:** Save moved to the top, next to the title, so it is always on screen. The sheet now opens inside the app instead of a separate window, so it fits the screen and the keyboard no longer pushes the form up twice.
@@ -67,7 +57,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [1.3.0] - 2026-12-07
 
 ### Added
-- **Wallpaper colors** (Settings → Theme, Android 12 and later): Material You colours from your phone's wallpaper on the Dark, Black and Light looks.
+- **Wallpaper colors** (Settings → Theme, Android 12 and later): Material You colors from your phone's wallpaper on the Dark, Black and Light looks.
 - Last-7-days card on the Log: A-List movies used of the weekly limit, and whether this month has paid for itself.
 
 ### Changed
@@ -80,7 +70,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Movie page: the backdrop across the top with the title on it, tags, your rating, When / Where / Ticket rows, a savings card and notes, then the synopsis, cast and other details as before.
 - Settings: profile card, the look (Dark / Black / Light / Sky, wallpaper colors and skies) on the main page, and rows with shaped icons.
 
-## [1.2.1] - 2026-12-07 (released as part of 1.3.0)
+## 1.2.1 - Released as part of 1.3.0
 
 ### Added
 - Tap a tag on a Log card (format, 3D, Rewatch or language) to show only those visits; tap it again to clear. Rewatch shows only the second visit onward, never the first.
@@ -100,7 +90,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Movie pages keep their poster-colored fade on every look.
 - Rewind follows the chosen look.
 
-## [1.1.1] - 2026-12-02
+## 1.1.1 - 2026-12-02
 
 ### Fixed
 - Posters and movie details are filled in at every start, not only after the first sync.
@@ -128,22 +118,24 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Log visit suggests every film TMDB knows, with poster and year.
 - Full-bleed Classic and Paper ticket stubs.
 
-## [1.0.6]
+## 1.0.6
 
 ### Added
 - Automatic monthly membership payment with an editable price, shared lists, and sync hardening.
 
-## [1.0.5]
+## 1.0.5
 
 ### Added
-- Itemised concessions, savings and streak stats, theater and screen stats, languages, habits, records and year-vs-year.
+- Itemized concessions, savings and streak stats, theater and screen stats, languages, habits, records and year-vs-year.
 
 ## Earlier
 
 - Initial versions: movie log, savings tracking, ratings, filters, concessions, share card styles, a home screen widget and a privacy policy.
 
+[1.4.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.1...main
 [1.3.1]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.0.8...v1.1.0
 [1.0.8]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.0.7...v1.0.8
+[1.0.7]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/releases/tag/v1.0.7
