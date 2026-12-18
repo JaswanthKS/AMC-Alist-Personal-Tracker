@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -118,28 +119,49 @@ fun HabitsSection(movies: List<Movie>) {
     }
     val dayTotal = byDay.sum()
     val slotTotal = bySlot.sum()
+    // ties: every weekday / showtime sharing the top count, the one you went on most recently first
+    val dayTies: List<Int> = remember(list) {
+        val last = list.filter { ld(it.date) != null }.groupBy { ld(it.date)!!.dayOfWeek.value - 1 }.mapValues { e -> e.value.newest()!! }
+        byDay.indices.filter { byDay[it] > 0 }.toList().allMaxBy { byDay[it] }.sortedWith(compareBy(newestFirst) { i: Int -> last[i]!! })
+    }
+    val slotTies: List<Int> = remember(list) {
+        val last = list.filter { lt(it.showtime) != null }.groupBy { slotOf(lt(it.showtime)!!) }.mapValues { e -> e.value.newest()!! }
+        bySlot.indices.filter { bySlot[it] > 0 }.toList().allMaxBy { bySlot[it] }.sortedWith(compareBy(newestFirst) { i: Int -> last[i]!! })
+    }
+    var openHabit by remember { mutableStateOf<String?>(null) }
+    fun dayName(i: Int) = DayOfWeek.of(i + 1).getDisplayName(TextStyle.FULL, Locale.US)
     Section("Watching habits", Purple) {
         YearChips(years, sel, Purple) { year = it }
         Spacer(Modifier.height(12.dp))
         if (dayTotal == 0) {
             Text("No movies in $sel", color = Muted, fontSize = 13.sp)
         } else {
-            val topDay = byDay.indices.maxByOrNull { byDay[it] } ?: 0
+            val topDay = dayTies.firstOrNull() ?: 0
             Text("Favorite day", color = Muted, fontSize = 12.sp)
-            Text(
-                DayOfWeek.of(topDay + 1).getDisplayName(TextStyle.FULL, Locale.US) + " · ${byDay[topDay] * 100 / dayTotal}%",
-                color = Ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold
-            )
+            Row(
+                Modifier.clip(RoundedCornerShape(8.dp)).then(if (dayTies.size > 1) Modifier.clickable { openHabit = "day" } else Modifier),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(dayName(topDay) + " · ${byDay[topDay] * 100 / dayTotal}%", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                MoreLabel(dayTies.size - 1, Modifier.padding(start = 8.dp))
+            }
             val weekend = byDay[4] + byDay[5] + byDay[6]
             Text("Fri–Sun: ${weekend * 100 / dayTotal}% of visits · Mon–Thu: ${100 - weekend * 100 / dayTotal}%", color = Muted, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             val dmax = byDay.maxOrNull() ?: 1
             for (i in 0 until 7) BarRow(DayOfWeek.of(i + 1).getDisplayName(TextStyle.FULL, Locale.US), byDay[i], dmax, Purple)
             if (slotTotal > 0) {
-                val topSlot = bySlot.indices.maxByOrNull { bySlot[it] } ?: 0
+                val topSlot = slotTies.firstOrNull() ?: 0
                 Spacer(Modifier.height(12.dp))
                 Text("Favorite showtime", color = Muted, fontSize = 12.sp)
-                Text(SLOTS[topSlot] + " · ${bySlot[topSlot] * 100 / slotTotal}%", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Row(
+                    Modifier.clip(RoundedCornerShape(8.dp)).then(if (slotTies.size > 1) Modifier.clickable { openHabit = "slot" } else Modifier),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(SLOTS[topSlot] + " · ${bySlot[topSlot] * 100 / slotTotal}%", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.weight(1f, fill = false))
+                    MoreLabel(slotTies.size - 1, Modifier.padding(start = 8.dp))
+                }
                 Spacer(Modifier.height(8.dp))
                 val smax = bySlot.maxOrNull() ?: 1
                 for (i in 0 until 4) BarRow(SLOTS[i], bySlot[i], smax, Blue)
@@ -147,69 +169,112 @@ fun HabitsSection(movies: List<Movie>) {
             }
         }
     }
+    when (openHabit) {
+        "day" -> if (dayTies.isNotEmpty()) TiePopup("Favorite day · ${plural(byDay[dayTies.first()], "visit")}",
+            dayTies.map { TieItem(dayName(it), "${byDay[it] * 100 / dayTotal.coerceAtLeast(1)}% of visits") }) { openHabit = null }
+        "slot" -> if (slotTies.isNotEmpty()) TiePopup("Favorite showtime · ${plural(bySlot[slotTies.first()], "visit")}",
+            slotTies.map { TieItem(SLOTS[it], "${bySlot[it] * 100 / slotTotal.coerceAtLeast(1)}% of visits") }) { openHabit = null }
+    }
 }
 
-private class Record(val label: String, val value: String, val sub: String)
+/** One personal record. [ties] lists every entry that shares it, newest first; the row shows the first. */
+private class Record(val label: String, val value: String, val sub: String, val ties: List<TieItem> = emptyList()) {
+    val more: Int get() = (ties.size - 1).coerceAtLeast(0)
+}
 
 private fun lateKey(t: LocalTime): Int = (if (t.hour < 4) t.hour + 24 else t.hour) * 60 + t.minute
+
+private val shortMonthDay = DateTimeFormatter.ofPattern("MMM d", Locale.US)
+private fun monthText(key: String): String = runCatching { YearMonth.parse(key).format(longMonth) }.getOrDefault(key)
+
+/** An A-List week, Friday to Thursday: "Dec 11 – Dec 17, 2026". */
+internal fun aListWeekText(start: LocalDate): String {
+    val end = start.plusDays(6)
+    return (if (start.year == end.year) start.format(shortMonthDay) else start.format(dayFull)) + " – " + end.format(dayFull)
+}
 
 private fun buildRecords(movies: List<Movie>): List<Record> {
     val out = ArrayList<Record>()
     val dated = movies.filter { ld(it.date) != null }
     if (dated.isEmpty()) return out
-    dated.groupBy { it.date.take(7) }.maxByOrNull { it.value.size }?.let { e ->
-        val label = runCatching { YearMonth.parse(e.key).format(longMonth) }.getOrDefault(e.key)
-        out.add(Record("Biggest month", plural(e.value.size, "movie"), label))
+    // every record keeps all of its ties, newest first; the row shows the newest and "+N more"
+    dated.groupBy { it.date.take(7) }.mostVisited().takeIf { it.isNotEmpty() }?.let { ties ->
+        out.add(Record("Biggest month", plural(ties[0].value.size, "movie"), monthText(ties[0].key),
+            ties.map { TieItem(monthText(it.key), titlesInOrder(it.value)) }))
     }
-    dated.groupBy { ld(it.date)!!.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }.maxByOrNull { it.value.size }?.let { e ->
-        out.add(Record("Biggest week", plural(e.value.size, "movie"), "Week of ${e.key.format(dayFull)} (Mon–Sun)"))
+    // weeks run Friday to Thursday, like A-List
+    dated.groupBy { aListWeekStart(ld(it.date)!!) }.mostVisited().takeIf { it.isNotEmpty() }?.let { ties ->
+        out.add(Record("Biggest week", plural(ties[0].value.size, "movie"), aListWeekText(ties[0].key) + " (Fri–Thu)",
+            ties.map { TieItem(aListWeekText(it.key), titlesInOrder(it.value)) }))
     }
-    dated.groupBy { it.date }.maxByOrNull { it.value.size }?.let { e ->
-        if (e.value.size >= 2) out.add(Record("Most in one day", plural(e.value.size, "movie"), dayText(e.key)))
+    dated.groupBy { it.date }.mostVisited().takeIf { it.isNotEmpty() && it[0].value.size >= 2 }?.let { ties ->
+        out.add(Record("Most in one day", plural(ties[0].value.size, "movie"), dayText(ties[0].key),
+            ties.map { TieItem(dayText(it.key), titlesInOrder(it.value)) }))
     }
-    dated.groupBy { normTitle(it.title) }.maxByOrNull { it.value.size }?.let { e ->
-        if (e.value.size >= 2) out.add(Record("Most-watched movie", "${e.value.size} times", e.value.first().title))
+    dated.groupBy { normTitle(it.title) }.mostVisited().takeIf { it.isNotEmpty() && it[0].value.size >= 2 }?.let { ties ->
+        out.add(Record("Most-watched movie", "${ties[0].value.size} times", ties[0].value.newest()!!.title,
+            ties.map { e -> TieItem(e.value.newest()!!.title, e.value.map { it.date }.sorted().joinToString(" · ") { dayText(it) }) }))
     }
-    dated.filter { it.total > 0 }.maxByOrNull { it.total }?.let { m ->
-        out.add(Record("Most expensive ticket", money(m.total), "${m.title} · ${m.format.ifBlank { "Standard" }} · ${dayText(m.date)}"))
+    dated.filter { it.total > 0 }.allMaxBy { cents(it.total) }.sortedWith(newestFirst).takeIf { it.isNotEmpty() }?.let { ties ->
+        val m = ties[0]
+        out.add(Record("Most expensive ticket", money(m.total), "${m.title} · ${m.format.ifBlank { "Standard" }} · ${dayText(m.date)}",
+            ties.map { TieItem(it.title, "${it.format.ifBlank { "Standard" }} · ${dayText(it.date)}") }))
     }
-    dated.filter { it.amc && it.alist == "Yes" }.groupBy { it.date.take(7) }.maxByOrNull { e -> e.value.sumOf { it.total } }?.let { e ->
-        val label = runCatching { YearMonth.parse(e.key).format(longMonth) }.getOrDefault(e.key)
-        out.add(Record("Best month for free tickets", money(e.value.sumOf { it.total }), "$label · ${plural(e.value.size, "A-List visit")}"))
-    }
+    dated.filter { it.amc && it.alist == "Yes" }.groupBy { it.date.take(7) }.entries.toList()
+        .allMaxBy { e -> cents(e.value.sumOf { it.total }) }.sortedByDescending { it.key }.takeIf { it.isNotEmpty() }?.let { ties ->
+            val e = ties[0]
+            out.add(Record("Best month for free tickets", money(e.value.sumOf { it.total }), "${monthText(e.key)} · ${plural(e.value.size, "A-List visit")}",
+                ties.map { TieItem(monthText(it.key), plural(it.value.size, "A-List visit")) }))
+        }
     val timed = dated.mapNotNull { m -> lt(m.showtime)?.let { m to it } }
-    timed.minByOrNull { lateKey(it.second) }?.let { p ->
-        out.add(Record("Earliest showtime", prettyTime(p.first.showtime), "${p.first.title} · ${dayText(p.first.date)}"))
+    timed.allMinBy { lateKey(it.second) }.map { it.first }.sortedWith(newestFirst).takeIf { it.isNotEmpty() }?.let { ties ->
+        out.add(Record("Earliest showtime", prettyTime(ties[0].showtime), "${ties[0].title} · ${dayText(ties[0].date)}",
+            ties.map { TieItem(it.title, dayText(it.date)) }))
     }
-    timed.maxByOrNull { lateKey(it.second) }?.let { p ->
-        out.add(Record("Latest showtime", prettyTime(p.first.showtime), "${p.first.title} · ${dayText(p.first.date)}"))
+    timed.allMaxBy { lateKey(it.second) }.map { it.first }.sortedWith(newestFirst).takeIf { it.isNotEmpty() }?.let { ties ->
+        out.add(Record("Latest showtime", prettyTime(ties[0].showtime), "${ties[0].title} · ${dayText(ties[0].date)}",
+            ties.map { TieItem(it.title, dayText(it.date)) }))
     }
-    dated.map { m -> m to m.concItems().sumOf { it.price } }.filter { it.second > 0 }.maxByOrNull { it.second }?.let { p ->
-        out.add(Record("Biggest concession run", money(p.second), "${p.first.title} · ${dayText(p.first.date)}"))
-    }
+    dated.map { m -> m to m.concItems().sumOf { it.price } }.filter { it.second > 0 }.allMaxBy { cents(it.second) }
+        .sortedWith(compareBy(newestFirst) { p: Pair<Movie, Double> -> p.first }).takeIf { it.isNotEmpty() }?.let { ties ->
+            out.add(Record("Biggest concession run", money(ties[0].second), "${ties[0].first.title} · ${dayText(ties[0].first.date)}",
+                ties.map { TieItem(it.first.title, dayText(it.first.date)) }))
+        }
     return out
 }
 
-/** Personal bests across everything logged. */
+/** Personal bests across everything logged. A record shared by several shows the newest plus "+N more"; tap for all. */
 @Composable
 fun RecordsSection(movies: List<Movie>) {
     val records = remember(movies) { runCatching { buildRecords(movies) }.getOrDefault(emptyList()) }
     if (records.isEmpty()) return
+    var open by remember { mutableStateOf<Record?>(null) }
     Section("Personal records", Gold) {
         records.forEach { r ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .then(if (r.more > 0) Modifier.clickable { open = r } else Modifier)
+                    .padding(vertical = 6.dp)
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text(r.label, color = Muted, fontSize = 12.sp)
                     Text(r.sub, color = Ink, fontSize = 13.sp, maxLines = 2)
+                    MoreLabel(r.more, Modifier.padding(top = 2.dp), size = 12)
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(r.value, color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
             }
         }
     }
+    open?.let { r -> TiePopup("${r.label} · ${r.value}", r.ties) { open = null } }
 }
 
-private class Fact(val label: String, val text: String, val num: Double?)
+/** One row of Year vs year. [ties] holds every name sharing a "top" fact, newest first. */
+private class Fact(val label: String, val text: String, val num: Double?, val ties: List<TieItem> = emptyList()) {
+    val more: Int get() = (ties.size - 1).coerceAtLeast(0)
+}
+
+private fun latestLine(visits: List<Movie>): String = visits.newest()?.let { "Latest visit ${dayText(it.date)}" } ?: ""
 
 private fun yearFacts(y: Int, movies: List<Movie>, subs: List<SubPayment>, infos: Map<String, FilmInfo>): List<Fact> {
     val all = movies.inYear(y)
@@ -219,10 +284,12 @@ private fun yearFacts(y: Int, movies: List<Movie>, subs: List<SubPayment>, infos
     val rated = all.filter { it.rating > 0 }
     val conc = all.sumOf { m -> m.concItems().sumOf { it.price } }
     val minutes = all.sumOf { infos[it.title]?.runtime ?: 0 }
-    val topFormat = all.groupBy { it.format.ifBlank { "Standard" } }.maxByOrNull { it.value.size }
-    val topTheater = all.filter { it.theater.isNotBlank() }.groupBy { it.theater }.maxByOrNull { it.value.size }
-    val topMonth = all.groupBy { it.date.substring(5, 7.coerceAtMost(it.date.length)) }.maxByOrNull { it.value.size }
+    // ties: every format / theater / month sharing the top count, the most recent first
+    val topFormats = all.groupBy { it.format.ifBlank { "Standard" } }.mostVisited()
+    val topTheaters = all.filter { it.theater.isNotBlank() }.groupBy { it.theater }.mostVisited()
+    val topMonths = all.groupBy { it.date.substring(5, 7.coerceAtMost(it.date.length)) }.mostVisited()
     val monthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    fun monthName(k: String) = k.toIntOrNull()?.let { monthNames.getOrNull(it - 1) } ?: k
     return listOf(
         Fact("Movies", "${all.size}", all.size.toDouble()),
         Fact("Different movies", "${all.map { normTitle(it.title) }.distinct().size}", all.map { normTitle(it.title) }.distinct().size.toDouble()),
@@ -233,9 +300,12 @@ private fun yearFacts(y: Int, movies: List<Movie>, subs: List<SubPayment>, infos
         Fact("Avg rating", if (rated.isEmpty()) "—" else String.format(Locale.US, "%.1f ★", rated.map { it.rating }.average()), if (rated.isEmpty()) null else rated.map { it.rating }.average()),
         Fact("Hours watched", if (minutes == 0) "—" else "${minutes / 60} h", if (minutes == 0) null else minutes.toDouble()),
         Fact("Concessions", money(conc), null),
-        Fact("Top format", topFormat?.let { "${it.key} (${it.value.size})" } ?: "—", null),
-        Fact("Top theater", topTheater?.let { "${it.key} (${it.value.size})" } ?: "—", null),
-        Fact("Busiest month", topMonth?.let { e -> (e.key.toIntOrNull()?.let { monthNames.getOrNull(it - 1) } ?: e.key) + " (${e.value.size})" } ?: "—", null)
+        Fact("Top format", topFormats.firstOrNull()?.let { "${it.key} (${it.value.size})" } ?: "—", null,
+            topFormats.map { TieItem(it.key, latestLine(it.value)) }),
+        Fact("Top theater", topTheaters.firstOrNull()?.let { "${it.key} (${it.value.size})" } ?: "—", null,
+            topTheaters.map { TieItem(it.key, latestLine(it.value)) }),
+        Fact("Busiest month", topMonths.firstOrNull()?.let { e -> monthName(e.key) + " (${e.value.size})" } ?: "—", null,
+            topMonths.map { TieItem(monthName(it.key), titlesInOrder(it.value)) })
     )
 }
 
@@ -251,6 +321,7 @@ fun YearCompareSection(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM) 
     val yb = if (b in years) b else years[1]
     val fa = remember(movies, subs, infos, ya) { runCatching { yearFacts(ya, movies, subs, infos) }.getOrDefault(emptyList()) }
     val fb = remember(movies, subs, infos, yb) { runCatching { yearFacts(yb, movies, subs, infos) }.getOrDefault(emptyList()) }
+    var openFact by remember { mutableStateOf<Pair<Fact, Int>?>(null) }
     Section("Year vs year", Blue) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Picker("$ya", Modifier.weight(1f), years.map { "$it" to it }) { a = it }
@@ -269,13 +340,25 @@ fun YearCompareSection(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM) 
             val yWins = xn != null && yn != null && yn > xn
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                 Text(x.label, color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1.1f))
-                Text(x.text, color = if (xWins) Green else Ink, fontWeight = if (xWins) FontWeight.ExtraBold else FontWeight.Normal,
-                    fontSize = 13.sp, textAlign = TextAlign.End, maxLines = 2, modifier = Modifier.weight(1f))
-                Text(y.text, color = if (yWins) Green else Ink, fontWeight = if (yWins) FontWeight.ExtraBold else FontWeight.Normal,
-                    fontSize = 13.sp, textAlign = TextAlign.End, maxLines = 2, modifier = Modifier.weight(1f))
+                FactCell(x, xWins, Modifier.weight(1f)) { openFact = x to ya }
+                FactCell(y, yWins, Modifier.weight(1f)) { openFact = y to yb }
             }
         }
         Text("Green marks the higher number", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+    }
+    openFact?.let { (f, yr) -> TiePopup("${f.label} · $yr", f.ties) { openFact = null } }
+}
+
+/** One year's value in Year vs year, with "+N more" under it when several share it. */
+@Composable
+private fun FactCell(f: Fact, wins: Boolean, modifier: Modifier, onOpen: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(8.dp)).then(if (f.more > 0) Modifier.clickable(onClick = onOpen) else Modifier),
+        horizontalAlignment = Alignment.End
+    ) {
+        Text(f.text, color = if (wins) Green else Ink, fontWeight = if (wins) FontWeight.ExtraBold else FontWeight.Normal,
+            fontSize = 13.sp, textAlign = TextAlign.End, maxLines = 2)
+        MoreLabel(f.more, size = 12)
     }
 }
 
@@ -295,19 +378,27 @@ fun FilmStatsSection(movies: List<Movie>, vm: MainVM) {
     val uniqAll = remember(list) { list.distinctBy { it.title }.size }
     val minutes = known.sumOf { infos[it.title]?.runtime ?: 0 }
     val timedVisits = known.count { (infos[it.title]?.runtime ?: 0) > 0 }
-    val genres: List<Pair<String, Int>> = remember(known, infos) {
-        known.flatMap { infos[it.title]?.genres ?: emptyList() }.groupBy { it }.map { e -> e.key to e.value.size }.sortedByDescending { p -> p.second }.take(6)
+    // full ranked lists; each shows its top rows, and rows left out that tie with the last one go behind "+N more"
+    val allGenres: List<Pair<String, Int>> = remember(known, infos) {
+        known.flatMap { infos[it.title]?.genres ?: emptyList() }.groupBy { it }.map { e -> e.key to e.value.size }.sortedByDescending { p -> p.second }
     }
-    val directors: List<Pair<String, Int>> = remember(uniq, infos) {
-        uniq.flatMap { infos[it.title]?.directors ?: emptyList() }.groupBy { it }.map { e -> e.key to e.value.size }.sortedByDescending { p -> p.second }.take(5)
+    val allDirectors: List<Pair<String, Int>> = remember(uniq, infos) {
+        uniq.flatMap { infos[it.title]?.directors ?: emptyList() }.groupBy { it }.map { e -> e.key to e.value.size }.sortedByDescending { p -> p.second }
     }
-    val actors: List<Pair<String, Int>> = remember(uniq, infos) {
+    val allActors: List<Pair<String, Int>> = remember(uniq, infos) {
         uniq.flatMap { infos[it.title]?.cast ?: emptyList() }.groupBy { it }.map { e -> e.key to e.value.size }
-            .filter { p -> p.second >= 2 }.sortedByDescending { p -> p.second }.take(8)
+            .filter { p -> p.second >= 2 }.sortedByDescending { p -> p.second }
     }
+    val genres = allGenres.take(6)
+    val directors = allDirectors.take(5)
+    val actors = allActors.take(8)
+    // longest and shortest: every movie sharing the runtime, the one seen most recently first
+    val lastSeen = remember(list) { list.groupBy { it.title }.mapValues { e -> e.value.newest()!! } }
     val withTime = uniq.filter { (infos[it.title]?.runtime ?: 0) > 0 }
-    val longest = withTime.maxByOrNull { infos[it.title]?.runtime ?: 0 }
-    val shortest = withTime.minByOrNull { infos[it.title]?.runtime ?: 0 }
+        .sortedWith(compareBy(newestFirst) { m: Movie -> lastSeen[m.title] ?: m })
+    val longest = withTime.allMaxBy { infos[it.title]?.runtime ?: 0 }
+    val shortest = withTime.allMinBy { infos[it.title]?.runtime ?: 0 }
+    var openRuntime by remember { mutableStateOf<String?>(null) }
 
     Section("Hours, genres & people", Teal) {
         YearChips(years, sel, Teal) { year = it }
@@ -320,22 +411,30 @@ fun FilmStatsSection(movies: List<Movie>, vm: MainVM) {
                 Tile("Avg length", if (timedVisits > 0) hm(minutes / timedVisits) else "—", Blue, Modifier.weight(1f))
             }
             if (minutes > 0) Text(String.format(Locale.US, "That is %.1f full days in a theater seat", minutes / 1440.0), color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            if (longest != null) Text("Longest: ${longest.title} · ${hm(infos[longest.title]?.runtime ?: 0)}", color = Ink, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-            if (shortest != null && shortest.title != longest?.title) Text("Shortest: ${shortest.title} · ${hm(infos[shortest.title]?.runtime ?: 0)}", color = Ink, fontSize = 13.sp)
+            val lng = longest.firstOrNull()
+            val sht = shortest.firstOrNull()
+            if (lng != null) RuntimeLine("Longest", lng.title, hm(infos[lng.title]?.runtime ?: 0), longest.size - 1, Modifier.padding(top = 6.dp)) { openRuntime = "Longest" }
+            if (sht != null && sht.title != lng?.title) RuntimeLine("Shortest", sht.title, hm(infos[sht.title]?.runtime ?: 0), shortest.size - 1) { openRuntime = "Shortest" }
             if (genres.isNotEmpty()) {
                 SubHead("Top genres (visits)")
                 val max = genres.first().second
                 genres.forEach { p -> BarRow(p.first, p.second, max, Teal) }
+                val hidden = allGenres.tiedPastCap(genres.size) { it.second }
+                TiedTailLine(hidden.map { TieItem(it.first) }, "+${hidden.size} more with ${plural(genres.last().second, "visit")}", "Genres · ${plural(genres.last().second, "visit")}")
             }
             if (directors.isNotEmpty()) {
                 SubHead("Most-watched directors (movies)")
                 val max = directors.first().second
                 directors.forEach { p -> BarRow(p.first, p.second, max, Gold) }
+                val hidden = allDirectors.tiedPastCap(directors.size) { it.second }
+                TiedTailLine(hidden.map { TieItem(it.first) }, "+${hidden.size} more with ${plural(directors.last().second, "movie")}", "Directors · ${plural(directors.last().second, "movie")}")
             }
             if (actors.isNotEmpty()) {
                 SubHead("Actors you see most (movies)")
                 val max = actors.first().second
                 actors.forEach { p -> BarRow(p.first, p.second, max, Purple) }
+                val hidden = allActors.tiedPastCap(actors.size) { it.second }
+                TiedTailLine(hidden.map { TieItem(it.first) }, "+${hidden.size} more with ${plural(actors.last().second, "movie")}", "Actors · ${plural(actors.last().second, "movie")}")
             }
         }
         val pr = progress
@@ -343,5 +442,23 @@ fun FilmStatsSection(movies: List<Movie>, vm: MainVM) {
             if (pr != null) "Looking up details… ${pr.first} of ${pr.second}" else "Details found for ${uniq.size} of $uniqAll movies",
             color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)
         )
+    }
+    openRuntime?.let { which ->
+        val ties = if (which == "Longest") longest else shortest
+        val len = hm(ties.firstOrNull()?.let { infos[it.title]?.runtime } ?: 0)
+        TiePopup("$which · $len", ties.map { m -> TieItem(m.title, "Last seen ${dayText((lastSeen[m.title] ?: m).date)}") }) { openRuntime = null }
+    }
+}
+
+/** "Longest: Oppenheimer · 3h 0m", plus "+N more" when other movies run exactly as long. */
+@Composable
+private fun RuntimeLine(label: String, title: String, length: String, more: Int, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(if (more > 0) Modifier.clickable(onClick = onOpen) else Modifier),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("$label: $title · $length", color = Ink, fontSize = 13.sp, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        MoreLabel(more, Modifier.padding(start = 6.dp), size = 12)
     }
 }

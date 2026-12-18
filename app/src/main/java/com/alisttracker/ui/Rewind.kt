@@ -254,24 +254,34 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 val top = tops.firstOrNull()
                 var showTops by remember { mutableStateOf(false) }
                 var showAllTops by remember { mutableStateOf(false) }
-                val busyDay = list.groupBy { it.date }.maxByOrNull { it.value.size }?.takeIf { it.value.size >= 2 }
-                val busyMonth = list.groupingBy { it.date.substring(5, 7).toIntOrNull() ?: 0 }.eachCount().maxByOrNull { it.value }
-                val topFormat = list.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().maxByOrNull { it.value }
-                val topTheater = list.filter { it.theater.isNotBlank() }.groupingBy { it.theater }.eachCount().maxByOrNull { it.value }
+                // the other highlights keep every tie too, the most recent first; the row shows that one plus "+N more"
+                fun monthLabel(k: Int) = Month.of(k.coerceIn(1, 12)).getDisplayName(TextStyle.FULL, Locale.US)
+                val busyDays = list.groupBy { it.date }.mostVisited().takeIf { it.isNotEmpty() && it[0].value.size >= 2 } ?: emptyList()
+                val busyMonths = list.groupBy { it.date.substring(5, 7).toIntOrNull() ?: 0 }.mostVisited()
+                val topFormats = list.groupBy { it.format.ifBlank { "Standard" } }.mostVisited()
+                val topTheaters = list.filter { it.theater.isNotBlank() }.groupBy { it.theater }.mostVisited()
+                fun latestLine(v: List<Movie>) = v.newest()?.let { "Latest visit ${prettyDate(it.date)}" } ?: ""
+                val tieLists: Map<String, Pair<String, List<TieItem>>> = mapOf(
+                    "Busiest day" to ("Busiest day · ${busyDays.firstOrNull()?.value?.size ?: 0} movies" to busyDays.map { TieItem(prettyDate(it.key), titlesInOrder(it.value)) }),
+                    "Busiest month" to ("Busiest month · ${busyMonths.firstOrNull()?.value?.size ?: 0} movies" to busyMonths.map { TieItem(monthLabel(it.key), titlesInOrder(it.value)) }),
+                    "Favorite format" to ("Favorite format · ${topFormats.firstOrNull()?.value?.size ?: 0} visits" to topFormats.map { TieItem(it.key, latestLine(it.value)) }),
+                    "Top theater" to ("Top theater · ${topTheaters.firstOrNull()?.value?.size ?: 0} visits" to topTheaters.map { TieItem(it.key, latestLine(it.value)) }),
+                )
+                var openTie by remember { mutableStateOf<String?>(null) }
                 val rows = listOfNotNull(
                     top?.let { Triple(Icons.Default.EmojiEvents, "Top rated", it.title) },
-                    if (!yearMode) busyDay?.let { Triple(Icons.Default.Event, "Busiest day", "${prettyDate(it.key)} · ${it.value.size} movies") } else null,
-                    if (yearMode) busyMonth?.let { Triple(Icons.Default.CalendarMonth, "Busiest month", Month.of(it.key.coerceIn(1, 12)).getDisplayName(TextStyle.FULL, Locale.US) + " · ${it.value}") } else null,
-                    topFormat?.let { Triple(Icons.Default.Theaters, "Favorite format", "${it.key} · ${it.value}") },
-                    if (yearMode) topTheater?.let { Triple(Icons.Default.Place, "Top theater", it.key) } else null,
+                    if (!yearMode) busyDays.firstOrNull()?.let { Triple(Icons.Default.Event, "Busiest day", "${prettyDate(it.key)} · ${it.value.size} movies") } else null,
+                    if (yearMode) busyMonths.firstOrNull()?.let { Triple(Icons.Default.CalendarMonth, "Busiest month", monthLabel(it.key) + " · ${it.value.size}") } else null,
+                    topFormats.firstOrNull()?.let { Triple(Icons.Default.Theaters, "Favorite format", "${it.key} · ${it.value.size}") },
+                    if (yearMode) topTheaters.firstOrNull()?.let { Triple(Icons.Default.Place, "Top theater", it.key) } else null,
                     if (minutes > 0) Triple(Icons.Default.Schedule, "Time watched", hours) else null,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     rows.forEachIndexed { i, (icon, label, value) ->
-                        val moreTops = if (label == "Top rated") tops.size - 1 else 0
+                        val moreTops = if (label == "Top rated") tops.size - 1 else ((tieLists[label]?.second?.size ?: 1) - 1).coerceAtLeast(0)
                         Row(
                             Modifier.fillMaxWidth().clip(segmentShape(i, rows.size)).background(Surface1)
-                                .then(if (moreTops > 0) Modifier.clickable { showTops = true } else Modifier)
+                                .then(if (moreTops > 0) Modifier.clickable { if (label == "Top rated") showTops = true else openTie = label } else Modifier)
                                 .padding(horizontal = 16.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -286,6 +296,8 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                         }
                     }
                 }
+
+                openTie?.let { label -> tieLists[label]?.let { (title, items) -> TiePopup(title, items) { openTie = null } } }
 
                 if (showTops) AlertDialog(
                     onDismissRequest = { showTops = false; showAllTops = false },

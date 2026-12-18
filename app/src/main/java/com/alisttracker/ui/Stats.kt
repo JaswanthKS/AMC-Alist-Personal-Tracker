@@ -119,18 +119,35 @@ fun concessionStats(all: List<Movie>): ConcessionStats {
     return ConcessionStats(withSpend.sumOf { it.concessions }, withSpend.size, byPay, cashOut)
 }
 
-/** Longest run of consecutive calendar weeks (Monday start) with at least one AMC visit. */
-fun bestWeekStreak(all: List<Movie>): Int {
-    val weeks = all.filter { it.amc }.mapNotNull { runCatching { java.time.LocalDate.parse(it.date) }.getOrNull() }
-        .map { it.with(java.time.DayOfWeek.MONDAY) }.distinct().sorted()
-    if (weeks.isEmpty()) return 0
-    var best = 1; var run = 1
-    for (i in 1 until weeks.size) {
-        run = if (java.time.temporal.ChronoUnit.WEEKS.between(weeks[i - 1], weeks[i]) == 1L) run + 1 else 1
-        if (run > best) best = run
-    }
-    return best
+/** A run of back-to-back A-List weeks (Friday to Thursday) with at least one movie. [end] is the Friday of its last week. */
+data class WeekRun(val start: java.time.LocalDate, val end: java.time.LocalDate) {
+    val weeks: Int get() = (java.time.temporal.ChronoUnit.DAYS.between(start, end) / 7).toInt() + 1
+    /** The Thursday that closes the run. */
+    val lastDay: java.time.LocalDate get() = end.plusDays(6)
+    operator fun contains(week: java.time.LocalDate): Boolean = !week.isBefore(start) && !week.isAfter(end)
 }
+
+/**
+ * Every streak of A-List weeks in a row with a movie (any theater), oldest first. Weeks run Friday to
+ * Thursday, the way AMC counts A-List weeks. Visits logged ahead of time count too.
+ */
+fun weekRuns(all: List<Movie>): List<WeekRun> {
+    val weeks = all.mapNotNull { runCatching { java.time.LocalDate.parse(it.date) }.getOrNull() }
+        .map { aListWeekStart(it) }.distinct().sorted()
+    if (weeks.isEmpty()) return emptyList()
+    val out = ArrayList<WeekRun>()
+    var start = weeks[0]
+    var prev = weeks[0]
+    for (w in weeks.drop(1)) {
+        if (java.time.temporal.ChronoUnit.DAYS.between(prev, w) != 7L) { out.add(WeekRun(start, prev)); start = w }
+        prev = w
+    }
+    out.add(WeekRun(start, prev))
+    return out
+}
+
+/** Longest run of A-List weeks (Friday to Thursday) in a row with a movie. */
+fun bestWeekStreak(all: List<Movie>): Int = weekRuns(all).maxOfOrNull { it.weeks } ?: 0
 
 /** "March 2024": the first month with a membership payment, or else the first AMC visit. */
 fun memberSince(all: List<Movie>, subs: List<SubPayment>): String? {

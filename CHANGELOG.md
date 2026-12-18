@@ -2,6 +2,19 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
+## [1.3.3] - Unreleased
+
+### Changed
+- **Ties show everywhere.** Any stat that names one winner now keeps every entry that shares it. The row shows the most recent one plus "+N more", and tapping it opens a popup listing them all, newest first (top 5, then Show all). This covers every Personal record (biggest month, biggest week, most in one day, most-watched movie, most expensive ticket, best month for free tickets, earliest and latest showtime, biggest concession run), Year vs year (top format, top theater, busiest month), favorite day and showtime, best streak, longest gap, best savings month, longest and shortest movie, the Overview top format tile, and the recap's busiest day, busiest month, favorite format and top theater.
+- Lists cut to their top rows (Overview formats, top genres, directors, actors, most-bought concessions) add a "+N more with …" line when rows left out tie with the last one shown.
+- The Year Card names tied stats on the picture ("IMAX & Dolby Cinema (12)" or "IMAX +2 more (12)").
+- **Streaks count A-List weeks** (Friday to Thursday) instead of Monday to Sunday, on Habits and the Overview "Best streak" tile, which now use the same count. Biggest week in Personal records uses A-List weeks too.
+
+### Fixed
+- The current week streak skipped this week when you had logged a visit for a later week; it now counts back from this A-List week and says how many weeks are already booked ahead.
+- "Days since your last movie" counts from your last movie already watched, not one booked for later.
+- Best month in Savings by year showed "+-$…" when the best month was still behind.
+
 ## [1.3.2] - Unreleased
 
 ### Added

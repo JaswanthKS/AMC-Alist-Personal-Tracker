@@ -108,10 +108,11 @@ fun ConcessionsSection(movies: List<Movie>) {
     val byPay = remember(items) {
         items.groupBy { it.second.pay.ifBlank { "Not set" } }.map { (k, v) -> Triple(k, v.size, v.sumOf { it.second.price }) }.sortedByDescending { it.third }
     }
-    val topItems = remember(items) {
+    val allItems = remember(items) {
         items.filter { it.second.what.isNotBlank() }.groupBy { it.second.what.trim().lowercase() }
-            .map { (_, v) -> Triple(v.first().second.what.trim(), v.size, v.sumOf { it.second.price }) }.sortedByDescending { it.second }.take(5)
+            .map { (_, v) -> Triple(v.first().second.what.trim(), v.size, v.sumOf { it.second.price }) }.sortedByDescending { it.second }
     }
+    val topItems = allItems.take(5)
     val list = remember(inYear) { inYear.sortedWith(compareByDescending<Movie> { it.date }.thenByDescending { it.showtime }) }
     val shown = if (showAll) list else list.take(6)
 
@@ -161,6 +162,10 @@ fun ConcessionsSection(movies: List<Movie>) {
                     Text(money(sum), color = Muted, fontSize = 13.sp)
                 }
             }
+            // items left out that were bought as often as the 5th
+            val hidden = allItems.tiedPastCap(topItems.size) { it.second }
+            val n = topItems.last().second
+            TiedTailLine(hidden.map { TieItem(it.first, money(it.third)) }, "+${hidden.size} more bought $n×", "Most bought · $n×")
         }
         Spacer(Modifier.height(10.dp))
         Text("Purchases", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)

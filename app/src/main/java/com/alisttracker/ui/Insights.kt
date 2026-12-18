@@ -48,7 +48,11 @@ fun YearSavingsSection(movies: List<Movie>, subs: List<SubPayment>) {
     val paidMonths = subs.count { it.year == sel && it.amount > 0 }
     val wonMonths = rows.count { it.paidOff }
     val maxVal = rows.maxOfOrNull { maxOf(it.value, it.cost) }?.coerceAtLeast(1.0) ?: 1.0
-    val best = rows.withIndex().filter { it.value.visits > 0 }.maxByOrNull { it.value.net }
+    // every month tied for the best net (to the cent), the latest month first
+    val bests = rows.withIndex().filter { it.value.visits > 0 }.toList().allMaxBy { cents(it.value.net) }.sortedByDescending { it.index }
+    val best = bests.firstOrNull()
+    var openBest by remember { mutableStateOf(false) }
+    fun signed(v: Double) = (if (v >= 0) "+" else "-") + money(kotlin.math.abs(v))
 
     Section("Savings by year", Green) {
         Picker("$sel", Modifier.fillMaxWidth(), years.map { "$it" to it }) { year = it }
@@ -61,7 +65,15 @@ fun YearSavingsSection(movies: List<Movie>, subs: List<SubPayment>) {
             color = Ink, fontSize = 13.sp
         )
         if (paidMonths > 0) Text("$wonMonths of $paidMonths paid months earned back the membership", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
-        if (best != null) Text("Best month: ${monthNames[best.index]} (+${money(best.value.net)})", color = Gold, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+        if (best != null) Row(
+            Modifier.padding(top = 2.dp).clip(RoundedCornerShape(8.dp)).then(if (bests.size > 1) Modifier.clickable { openBest = true } else Modifier),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Best month: ${monthNames[best.index]} (${signed(best.value.net)})", color = Gold, fontSize = 12.sp)
+            MoreLabel(bests.size - 1, Modifier.padding(start = 6.dp), size = 12)
+        }
+        if (openBest && best != null) TiePopup("Best month in $sel · ${signed(best.value.net)}",
+            bests.map { TieItem(monthNames[it.index], "${it.value.visits} visit${if (it.value.visits == 1) "" else "s"}") }) { openBest = false }
         Spacer(Modifier.height(10.dp))
         rows.forEachIndexed { i, r ->
             if (r.visits == 0 && r.cost <= 0) return@forEachIndexed
@@ -90,40 +102,32 @@ fun YearSavingsSection(movies: List<Movie>, subs: List<SubPayment>) {
     }
 }
 
-private fun weekStart(date: LocalDate) = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-
-/** Streaks, longest gap and visit-count milestones. */
+/** Streaks (A-List weeks, Friday to Thursday), longest gap and visit-count milestones. */
 @Composable
 fun StreaksSection(movies: List<Movie>) {
     val dates = remember(movies) { movies.mapNotNull { d(it.date) }.sorted() }
     if (dates.isEmpty()) return
-    val info = remember(dates) {
-        val weeks = dates.map { weekStart(it) }.distinct().sorted()
-        // longest run of consecutive weeks
-        var bestLen = 1; var bestEnd = weeks.first(); var run = 1
-        for (i in 1 until weeks.size) {
-            run = if (ChronoUnit.WEEKS.between(weeks[i - 1], weeks[i]) == 1L) run + 1 else 1
-            if (run > bestLen) { bestLen = run; bestEnd = weeks[i] }
-        }
-        // current run: counts back from this week (or last week if nothing yet this week)
-        val thisWeek = weekStart(LocalDate.now())
-        var cur = 0
-        var w = if (weeks.last() == thisWeek) thisWeek else thisWeek.minusWeeks(1)
-        val set = weeks.toSet()
-        while (w in set) { cur++; w = w.minusWeeks(1) }
-        // longest gap between consecutive distinct days
+    val today = remember { LocalDate.now() }
+    val runs = remember(movies) { weekRuns(movies) }
+    // current streak: back from this A-List week (or last week, if nothing yet this week); booked weeks ahead shown apart
+    val thisWeek = aListWeekStart(today)
+    val curRun = runs.firstOrNull { thisWeek in it } ?: runs.firstOrNull { thisWeek.minusWeeks(1) in it }
+    val cur = curRun?.let { r -> (ChronoUnit.DAYS.between(r.start, if (r.end.isBefore(thisWeek)) r.end else thisWeek) / 7).toInt() + 1 } ?: 0
+    val ahead = if (curRun != null && thisWeek in curRun) (ChronoUnit.DAYS.between(thisWeek, curRun.end) / 7).toInt() else 0
+    val thisWeekOpen = curRun != null && thisWeek !in curRun
+    // best streak: every streak of the top length, the latest first
+    val bestRuns = remember(runs) { runs.allMaxBy { it.weeks }.sortedByDescending { it.end } }
+    val bestLen = bestRuns.firstOrNull()?.weeks ?: 0
+    // longest gap between movie days: every gap of the top length, the latest first
+    val gaps = remember(dates) {
         val days = dates.distinct()
-        var gap = 0L; var gapFrom = days.first(); var gapTo = days.first()
-        for (i in 1 until days.size) {
-            val g = ChronoUnit.DAYS.between(days[i - 1], days[i])
-            if (g > gap) { gap = g; gapFrom = days[i - 1]; gapTo = days[i] }
-        }
-        val sinceLast = ChronoUnit.DAYS.between(days.last(), LocalDate.now()).coerceAtLeast(0)
-        listOf(cur, bestLen, bestEnd, gap, gapFrom, gapTo, sinceLast)
+        (1 until days.size).map { i -> Triple(ChronoUnit.DAYS.between(days[i - 1], days[i]), days[i - 1], days[i]) }
+            .allMaxBy { it.first }.sortedByDescending { it.third }
     }
-    val cur = info[0] as Int; val bestLen = info[1] as Int; val bestEnd = info[2] as LocalDate
-    val gap = info[3] as Long; val gapFrom = info[4] as LocalDate; val gapTo = info[5] as LocalDate
-    val sinceLast = info[6] as Long
+    val gap = gaps.firstOrNull()
+    // days since the last movie already watched (visits booked for later don't reset it)
+    val sinceLast = dates.lastOrNull { !it.isAfter(today) }?.let { ChronoUnit.DAYS.between(it, today) }
+    var open by remember { mutableStateOf<String?>(null) }
     val total = dates.size
     val marks = listOf(1, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000)
     val reached = marks.filter { it <= total }
@@ -135,18 +139,36 @@ fun StreaksSection(movies: List<Movie>) {
             Tile("Best streak", "$bestLen", Orange, Modifier.weight(1f))
         }
         Text(
-            if (cur > 0) "$cur week${if (cur == 1) "" else "s"} in a row with a movie" else "No movie this week yet — start a new streak",
+            when {
+                cur == 0 -> "No movie this A-List week yet — start a new streak"
+                thisWeekOpen -> "$cur week${if (cur == 1) "" else "s"} in a row · watch one by Thursday to keep it going"
+                ahead > 0 -> "$cur week${if (cur == 1) "" else "s"} in a row with a movie · $ahead more booked ahead"
+                else -> "$cur week${if (cur == 1) "" else "s"} in a row with a movie"
+            },
             color = Ink, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)
         )
-        Text(
-            "Best: $bestLen week${if (bestLen == 1) "" else "s"} in a row, ending the week of ${nice(bestEnd.toString())}",
-            color = Muted, fontSize = 12.sp
-        )
+        bestRuns.firstOrNull()?.let { r ->
+            Row(
+                Modifier.clip(RoundedCornerShape(8.dp)).then(if (bestRuns.size > 1) Modifier.clickable { open = "streak" } else Modifier),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Best: $bestLen week${if (bestLen == 1) "" else "s"} in a row, ${range(r.start, r.lastDay)}", color = Muted, fontSize = 12.sp,
+                    modifier = Modifier.weight(1f, fill = false))
+                MoreLabel(bestRuns.size - 1, Modifier.padding(start = 6.dp), size = 12)
+            }
+        }
+        Text("Weeks run Friday to Thursday, like A-List", color = Muted, fontSize = 11.sp)
         Spacer(Modifier.height(10.dp))
         Text("Longest gap between movies", color = Muted, fontSize = 12.sp)
-        Text("$gap days", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-        if (gap > 0) Text("${nice(gapFrom.toString())} → ${nice(gapTo.toString())}", color = Muted, fontSize = 12.sp)
-        Text("Days since your last movie: $sinceLast", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        Row(
+            Modifier.clip(RoundedCornerShape(8.dp)).then(if (gaps.size > 1) Modifier.clickable { open = "gap" } else Modifier),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("${gap?.first ?: 0} days", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            MoreLabel(gaps.size - 1, Modifier.padding(start = 8.dp))
+        }
+        if (gap != null && gap.first > 0) Text("${nice(gap.second.toString())} → ${nice(gap.third.toString())}", color = Muted, fontSize = 12.sp)
+        if (sinceLast != null) Text("Days since your last movie: $sinceLast", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(12.dp))
         Text("Milestones", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         reached.reversed().forEach { n ->
@@ -157,7 +179,15 @@ fun StreaksSection(movies: List<Movie>) {
         }
         if (next != null) Text("Next: movie #$next — ${next - total} to go", color = Blue, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
     }
+    when (open) {
+        "streak" -> TiePopup("Best streak · $bestLen weeks", bestRuns.map { TieItem(range(it.start, it.lastDay), "${it.weeks} A-List weeks in a row") }) { open = null }
+        "gap" -> TiePopup("Longest gap · ${gap?.first ?: 0} days", gaps.map { TieItem("${nice(it.second.toString())} → ${nice(it.third.toString())}") }) { open = null }
+    }
 }
+
+/** "Oct 23 – Dec 31, 2026", or with both years when it crosses into a new one. */
+private fun range(from: LocalDate, to: LocalDate): String =
+    (if (from.year == to.year) from.format(DateTimeFormatter.ofPattern("MMM d", Locale.US)) else nice(from.toString())) + " – " + nice(to.toString())
 
 /** "AMC Empire 25" has 25 screens: the number at the end of the theater name. */
 private fun screenCountFromName(theater: String): Int? =

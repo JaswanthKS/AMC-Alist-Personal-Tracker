@@ -169,20 +169,29 @@ private fun ycLayout(text: String, paint: TextPaint, width: Int, maxLines: Int):
 
 private fun ycDraw(c: Canvas, l: StaticLayout, x: Float, y: Float) { c.save(); c.translate(x, y); l.draw(c); c.restore() }
 
+/** One stat on the card, naming ties: "IMAX (12)", "IMAX & Dolby Cinema (12)", "IMAX +2 more (12)". */
+private fun tieText(names: List<String>, count: Int?): String = when {
+    names.isEmpty() || count == null -> "-"
+    names.size == 1 -> "${names[0]} ($count)"
+    names.size == 2 && names[0].length + names[1].length <= 20 -> "${names[0]} & ${names[1]} ($count)"
+    else -> "${names[0]} +${names.size - 1} more ($count)"
+}
+
 private fun drawCover(c: Canvas, year: Int, list: List<Movie>, cover: YCover, y: Float, posters: Map<String, Bitmap>) {
     c.drawText("$year in Review", MARGIN, y + 130f, ycPaint(130f, C_WHITE, true))
     val unique = list.map { normTitle(it.title) }.distinct().size
     val line = if (unique != list.size) "${list.size} visits · $unique different movies" else "${list.size} movies"
     c.drawText(line, MARGIN, y + 230f, ycPaint(66f, C_SOFT))
 
-    val topFormat = list.groupingBy { it.format.ifBlank { "Standard" } }.eachCount().maxByOrNull { it.value }
-    val topTheater = list.filter { it.theater.isNotBlank() }.groupingBy { it.theater }.eachCount().maxByOrNull { it.value }
-    val busiest = list.groupingBy { it.date.substring(5, 7).toIntOrNull() ?: 0 }.eachCount().maxByOrNull { it.value }
+    // a picture can't open a popup, so ties are named on the card: "IMAX & Dolby Cinema (12)" or "IMAX +2 more (12)"
+    val topFormats = list.groupBy { it.format.ifBlank { "Standard" } }.mostVisited()
+    val topTheaters = list.filter { it.theater.isNotBlank() }.groupBy { it.theater }.mostVisited()
+    val busiest = list.groupBy { it.date.substring(5, 7).toIntOrNull() ?: 0 }.mostVisited()
     val rated = list.filter { it.rating > 0 }
     val stats = listOf(
-        "TOP FORMAT" to (topFormat?.let { "${it.key} (${it.value})" } ?: "-"),
-        "TOP THEATER" to (topTheater?.let { "${it.key} (${it.value})" } ?: "-"),
-        "BUSIEST MONTH" to (busiest?.let { Month.of(it.key.coerceIn(1, 12)).getDisplayName(TextStyle.FULL, Locale.US) + " (${it.value})" } ?: "-"),
+        "TOP FORMAT" to tieText(topFormats.map { it.key }, topFormats.firstOrNull()?.value?.size),
+        "TOP THEATER" to tieText(topTheaters.map { it.key }, topTheaters.firstOrNull()?.value?.size),
+        "BUSIEST MONTH" to tieText(busiest.map { Month.of(it.key.coerceIn(1, 12)).getDisplayName(TextStyle.FULL, Locale.US) }, busiest.firstOrNull()?.value?.size),
         "AVERAGE RATING" to (if (rated.isNotEmpty()) String.format(Locale.US, "%.1f ★", rated.map { it.rating }.average()) else "-")
     )
     val colW = (PW - 2 * MARGIN - GAP * 2) / 2

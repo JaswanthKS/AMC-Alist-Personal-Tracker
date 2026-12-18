@@ -708,7 +708,12 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
             }
         }
 
-        val topFormat = s.byFormat.firstOrNull { it.second > 0 }
+        // every format tied for the most AMC visits, the one seen most recently first
+        val lastByFormat = remember(movies) { movies.filter { it.amc && it.format.isNotBlank() }.groupBy { it.format }.mapValues { e -> e.value.newest()!! } }
+        val topFormats = s.byFormat.filter { it.second > 0 }.allMaxBy { it.second }
+            .sortedWith(compareBy(nullsLast(newestFirst)) { p: Pair<String, Int> -> lastByFormat[p.first] })
+        val topFormat = topFormats.firstOrNull()
+        var openTopFormats by remember { mutableStateOf(false) }
         val streak = remember(movies) { bestWeekStreak(movies) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tile("Movies seen", s.totalMovies.toString(), Red, Modifier.weight(1f), Icons.Default.Theaters, CookieShape)
@@ -716,9 +721,12 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tile("Top format", topFormat?.let { "${it.first} · ${it.second}" } ?: "—", topFormat?.let { formatColor(it.first) } ?: Blue,
-                Modifier.weight(1f), Icons.Default.AutoAwesome, SunnyShape)
+                Modifier.weight(1f), Icons.Default.AutoAwesome, SunnyShape,
+                more = topFormats.size - 1, onClick = if (topFormats.size > 1) ({ openTopFormats = true }) else null)
             Tile("Best streak", "$streak week${if (streak == 1) "" else "s"}", Orange, Modifier.weight(1f), Icons.Default.LocalFireDepartment, SquircleShape)
         }
+        if (openTopFormats && topFormat != null) TiePopup("Top format · ${topFormat.second} visits",
+            topFormats.map { p -> TieItem(p.first, lastByFormat[p.first]?.let { "Latest visit ${prettyDate(it.date)}, ${it.date.take(4)}" } ?: "") }) { openTopFormats = false }
 
         }
         StatPage(1, stab) {
@@ -764,10 +772,15 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         }
 
         // the top formats at a glance (all of them are on the Theaters page)
-        val shownFormats = s.byFormat.filter { it.second > 0 }.take(4)
+        val allFormats = s.byFormat.filter { it.second > 0 }
+        val shownFormats = allFormats.take(4)
         if (shownFormats.isNotEmpty()) Section("Formats", Blue) {
             val max = shownFormats.first().second
             shownFormats.forEach { BarRow(it.first.ifBlank { "—" }, it.second, max, formatColor(it.first)) }
+            // formats left out that tie with the 4th
+            val hidden = allFormats.tiedPastCap(shownFormats.size) { it.second }
+            val n = shownFormats.last().second
+            TiedTailLine(hidden.map { TieItem(it.first) }, "+${hidden.size} more with $n visit${if (n == 1) "" else "s"}", "Formats · $n visit${if (n == 1) "" else "s"}")
         }
 
         val other = movies.filter { !it.amc }
@@ -921,15 +934,20 @@ private fun StatPage(page: Int, selected: Int, content: @Composable ColumnScope.
 }
 
 @Composable
-fun Tile(label: String, value: String, accent: Color, modifier: Modifier = Modifier, icon: ImageVector? = null, shape: Shape = CookieShape) {
-    Column(modifier.clip(RoundedCornerShape(24.dp)).background(Surface1).padding(14.dp)) {
+fun Tile(label: String, value: String, accent: Color, modifier: Modifier = Modifier, icon: ImageVector? = null, shape: Shape = CookieShape,
+         more: Int = 0, onClick: (() -> Unit)? = null) {
+    Column(modifier.clip(RoundedCornerShape(24.dp)).background(Surface1).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(14.dp)) {
         if (icon != null) {
             val (fill, ink) = tagColors(accent)
             ShapeIcon(icon, fill, ink, shape, 36.dp)
         } else Box(Modifier.size(12.dp).clip(CookieShape).background(accent))
         Spacer(Modifier.height(8.dp))
         Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
-        Text(label, fontSize = 12.sp, color = Muted)
+        // a tie shows "+N more" beside the label; tapping the tile lists them all
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, fontSize = 12.sp, color = Muted)
+            MoreLabel(more, Modifier.padding(start = 6.dp), size = 12)
+        }
     }
 }
 
