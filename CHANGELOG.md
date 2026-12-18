@@ -2,7 +2,7 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
-## [1.4.0] - Unreleased
+## [1.4.0] - 2026-12-18
 
 ### Added
 - **Rate after the show**: a visit logged ahead gets one "How was it?" notification when the movie should be over (showtime + ads + running time + 10 minutes; between 1 and 8 AM it waits until 9 AM). Tapping it opens a star sheet. Rated, deleted or after-the-fact visits get none, and a new showtime moves it.
@@ -132,7 +132,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - Initial versions: movie log, savings tracking, ratings, filters, concessions, share card styles, a home screen widget and a privacy policy.
 
-[1.4.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.1...main
+[1.4.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.1.0...v1.2.0
