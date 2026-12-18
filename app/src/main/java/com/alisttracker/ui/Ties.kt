@@ -30,8 +30,8 @@ import com.alisttracker.data.Movie
  * that lists every one, newest first.
  */
 
-/** One entry in a tie popup: a headline and a muted line under it. */
-internal class TieItem(val title: String, val sub: String = "")
+/** One entry in a popup list: a headline, a muted line under it, and the visit it opens, if any. */
+internal class TieItem(val title: String, val sub: String = "", val movie: Movie? = null)
 
 /** Newest visit first: by date, then showtime, then the order it was logged. */
 internal val newestFirst: Comparator<Movie> =
@@ -81,9 +81,15 @@ internal fun MoreLabel(n: Int, modifier: Modifier = Modifier, size: Int = 13) {
     if (n > 0) Text("+$n more", color = T.primary, fontSize = size.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = modifier)
 }
 
-/** Popup listing every tie: the first 5, then "Show all N", like Top rated on the recap. */
+/**
+ * Popup listing every tie: the first [limit], then "Show all N", like Top rated on the recap.
+ * An entry that carries a visit opens that movie's page when tapped (back returns to the same stats page).
+ */
 @Composable
-internal fun TiePopup(title: String, items: List<TieItem>, note: String? = "Newest first", onDismiss: () -> Unit) {
+internal fun TiePopup(
+    title: String, items: List<TieItem>, note: String? = "Newest first", limit: Int = 5,
+    onOpen: ((Movie) -> Unit)? = null, onDismiss: () -> Unit
+) {
     var showAll by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -91,13 +97,18 @@ internal fun TiePopup(title: String, items: List<TieItem>, note: String? = "Newe
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (note != null) Text(note, color = Muted, fontSize = 12.sp)
-                (if (showAll) items else items.take(5)).forEach { item ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                (if (showAll) items else items.take(limit)).forEach { item ->
+                    val m = item.movie
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .then(if (m != null && onOpen != null) Modifier.clickable { onDismiss(); onOpen(m) } else Modifier)
+                            .padding(vertical = 4.dp)
+                    ) {
                         Text(item.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                         if (item.sub.isNotBlank()) Text(item.sub, color = Muted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                if (!showAll && items.size > 5) TextButton(onClick = { showAll = true }) { Text("Show all ${items.size}") }
+                if (!showAll && items.size > limit) TextButton(onClick = { showAll = true }) { Text("Show all ${items.size}") }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }

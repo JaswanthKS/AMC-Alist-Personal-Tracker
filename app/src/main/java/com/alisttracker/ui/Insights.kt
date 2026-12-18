@@ -102,10 +102,15 @@ fun YearSavingsSection(movies: List<Movie>, subs: List<SubPayment>) {
     }
 }
 
-/** Streaks (A-List weeks, Friday to Thursday), longest gap and visit-count milestones. */
+/**
+ * Streaks (A-List weeks, Friday to Thursday), longest gap and visit-count milestones.
+ * Tapping a milestone opens that movie's page; back comes straight back here.
+ */
 @Composable
-fun StreaksSection(movies: List<Movie>) {
+fun StreaksSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
     val dates = remember(movies) { movies.mapNotNull { d(it.date) }.sorted() }
+    // every visit in the order watched (date, then showtime), so movie #n is the nth one you saw
+    val inOrder = remember(movies) { movies.filter { d(it.date) != null }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }, { it.id })) }
     if (dates.isEmpty()) return
     val today = remember { LocalDate.now() }
     val runs = remember(movies) { weekRuns(movies) }
@@ -172,9 +177,21 @@ fun StreaksSection(movies: List<Movie>) {
         Spacer(Modifier.height(12.dp))
         Text("Milestones", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         reached.reversed().forEach { n ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            val m = inOrder.getOrNull(n - 1)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .then(if (m != null) Modifier.clickable { onOpen(m) } else Modifier)
+                    .padding(vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(if (n == 1) "First movie" else "Movie #$n", color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.width(110.dp))
-                Text(nice(dates[n - 1].toString()), color = Muted, fontSize = 12.sp)
+                Column(Modifier.weight(1f)) {
+                    Text(m?.title ?: nice(dates[n - 1].toString()), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (m != null) Text(listOf(nice(m.date), m.theater).filter { it.isNotBlank() }.joinToString(" · "), color = Muted, fontSize = 12.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                if (m != null) Text("›", color = Muted, fontSize = 18.sp, modifier = Modifier.padding(start = 6.dp))
             }
         }
         if (next != null) Text("Next: movie #$next — ${next - total} to go", color = Blue, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))

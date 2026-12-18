@@ -179,6 +179,8 @@ fun HabitsSection(movies: List<Movie>) {
 
 /** One personal record. [ties] lists every entry that shares it, newest first; the row shows the first. */
 private class Record(val label: String, val value: String, val sub: String, val ties: List<TieItem> = emptyList()) {
+    /** The visit a one-movie record opens (most expensive ticket, earliest showtime...), when there is no tie. */
+    val movie: Movie? get() = ties.singleOrNull()?.movie
     val more: Int get() = (ties.size - 1).coerceAtLeast(0)
 }
 
@@ -213,12 +215,12 @@ private fun buildRecords(movies: List<Movie>): List<Record> {
     }
     dated.groupBy { normTitle(it.title) }.mostVisited().takeIf { it.isNotEmpty() && it[0].value.size >= 2 }?.let { ties ->
         out.add(Record("Most-watched movie", "${ties[0].value.size} times", ties[0].value.newest()!!.title,
-            ties.map { e -> TieItem(e.value.newest()!!.title, e.value.map { it.date }.sorted().joinToString(" · ") { dayText(it) }) }))
+            ties.map { e -> TieItem(e.value.newest()!!.title, e.value.map { it.date }.sorted().joinToString(" · ") { dayText(it) }, e.value.newest()) }))
     }
     dated.filter { it.total > 0 }.allMaxBy { cents(it.total) }.sortedWith(newestFirst).takeIf { it.isNotEmpty() }?.let { ties ->
         val m = ties[0]
         out.add(Record("Most expensive ticket", money(m.total), "${m.title} · ${m.format.ifBlank { "Standard" }} · ${dayText(m.date)}",
-            ties.map { TieItem(it.title, "${it.format.ifBlank { "Standard" }} · ${dayText(it.date)}") }))
+            ties.map { TieItem(it.title, "${it.format.ifBlank { "Standard" }} · ${dayText(it.date)}", it) }))
     }
     dated.filter { it.amc && it.alist == "Yes" }.groupBy { it.date.take(7) }.entries.toList()
         .allMaxBy { e -> cents(e.value.sumOf { it.total }) }.sortedByDescending { it.key }.takeIf { it.isNotEmpty() }?.let { ties ->
@@ -229,23 +231,26 @@ private fun buildRecords(movies: List<Movie>): List<Record> {
     val timed = dated.mapNotNull { m -> lt(m.showtime)?.let { m to it } }
     timed.allMinBy { lateKey(it.second) }.map { it.first }.sortedWith(newestFirst).takeIf { it.isNotEmpty() }?.let { ties ->
         out.add(Record("Earliest showtime", prettyTime(ties[0].showtime), "${ties[0].title} · ${dayText(ties[0].date)}",
-            ties.map { TieItem(it.title, dayText(it.date)) }))
+            ties.map { TieItem(it.title, dayText(it.date), it) }))
     }
     timed.allMaxBy { lateKey(it.second) }.map { it.first }.sortedWith(newestFirst).takeIf { it.isNotEmpty() }?.let { ties ->
         out.add(Record("Latest showtime", prettyTime(ties[0].showtime), "${ties[0].title} · ${dayText(ties[0].date)}",
-            ties.map { TieItem(it.title, dayText(it.date)) }))
+            ties.map { TieItem(it.title, dayText(it.date), it) }))
     }
     dated.map { m -> m to m.concItems().sumOf { it.price } }.filter { it.second > 0 }.allMaxBy { cents(it.second) }
         .sortedWith(compareBy(newestFirst) { p: Pair<Movie, Double> -> p.first }).takeIf { it.isNotEmpty() }?.let { ties ->
             out.add(Record("Biggest concession run", money(ties[0].second), "${ties[0].first.title} · ${dayText(ties[0].first.date)}",
-                ties.map { TieItem(it.first.title, dayText(it.first.date)) }))
+                ties.map { TieItem(it.first.title, dayText(it.first.date), it.first) }))
         }
     return out
 }
 
-/** Personal bests across everything logged. A record shared by several shows the newest plus "+N more"; tap for all. */
+/**
+ * Personal bests across everything logged. A record shared by several shows the newest plus "+N more"; tap for all.
+ * A one-movie record (most expensive ticket, earliest showtime...) opens that movie's page when tapped.
+ */
 @Composable
-fun RecordsSection(movies: List<Movie>) {
+fun RecordsSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
     val records = remember(movies) { runCatching { buildRecords(movies) }.getOrDefault(emptyList()) }
     if (records.isEmpty()) return
     var open by remember { mutableStateOf<Record?>(null) }
@@ -253,7 +258,11 @@ fun RecordsSection(movies: List<Movie>) {
         records.forEach { r ->
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .then(if (r.more > 0) Modifier.clickable { open = r } else Modifier)
+                    .then(when {
+                        r.more > 0 -> Modifier.clickable { open = r }
+                        r.movie != null -> Modifier.clickable { r.movie?.let(onOpen) }
+                        else -> Modifier
+                    })
                     .padding(vertical = 6.dp)
             ) {
                 Column(Modifier.weight(1f)) {
@@ -266,7 +275,7 @@ fun RecordsSection(movies: List<Movie>) {
             }
         }
     }
-    open?.let { r -> TiePopup("${r.label} · ${r.value}", r.ties) { open = null } }
+    open?.let { r -> TiePopup("${r.label} · ${r.value}", r.ties, onOpen = onOpen) { open = null } }
 }
 
 /** One row of Year vs year. [ties] holds every name sharing a "top" fact, newest first. */

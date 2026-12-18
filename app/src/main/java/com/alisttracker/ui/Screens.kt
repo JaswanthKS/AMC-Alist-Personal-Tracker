@@ -222,7 +222,8 @@ private fun AppContent(vm: MainVM) {
             ) {
                 when (tab) {
                     0 -> LogScreen("Movie Log", "", movies, watchlist, vm, onLogWatch = { logging = it }, scrollToTop = logTap, onSettings = { showSettings = true }, state = logState, onAdd = { adding = true }) { detailId = it.id }
-                    1 -> DashboardScreen(movies, subs, options, vm, scrollToTop = statsTap)
+                    // the movie page opens over Stats, so back returns to the same stats page and spot
+                    1 -> DashboardScreen(movies, subs, options, vm, scrollToTop = statsTap) { detailId = it.id }
                     2 -> RewindScreen(movies, subs, vm, Pal.rewind) { detailId = it.id }
                     else -> ListsScreen(movies, subs, options, vm) { showSettings = true }
                 }
@@ -651,7 +652,7 @@ fun Gauge(progress: Float, top: String, bottom: String, gaugeSize: Dp = 124.dp, 
 }
 
 @Composable
-fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<Option>, vm: MainVM, scrollToTop: Int = 0) {
+fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<Option>, vm: MainVM, scrollToTop: Int = 0, onOpen: (Movie) -> Unit = {}) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(scrollToTop) { if (scrollToTop > 0) scroll.animateScrollTo(0) }
@@ -735,9 +736,26 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
             Tile("A-List value", money(s.aListValue), Green, Modifier.weight(1f), Icons.Default.ConfirmationNumber, SunnyShape)
             Tile("Membership paid", money(s.subsPaid), Purple, Modifier.weight(1f), Icons.Default.CardMembership, SquircleShape)
         }
+        // tap either tile to see which visits it counts; tap a visit to open its movie page
+        val paidVisits = remember(movies) { movies.filter { it.amc && it.alist == "No" }.sortedWith(newestFirst) }
+        val giftVisits = remember(movies) { movies.filter { it.amc && (it.alist == "Gift Card" || it.alist == "Voucher") }.sortedWith(newestFirst) }
+        var openMoneyList by remember { mutableStateOf<String?>(null) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("Out of pocket", money(s.outOfPocket), Orange, Modifier.weight(1f), Icons.Default.Payments, CloverShape)
-            Tile("Gift card + voucher", "${s.giftCardMovies + s.voucherMovies}", Teal, Modifier.weight(1f), Icons.Default.Redeem, CookieShape)
+            Tile("Out of pocket", money(s.outOfPocket), Orange, Modifier.weight(1f), Icons.Default.Payments, CloverShape,
+                onClick = if (paidVisits.isNotEmpty()) ({ openMoneyList = "paid" }) else null)
+            Tile("Gift card + voucher", "${s.giftCardMovies + s.voucherMovies}", Teal, Modifier.weight(1f), Icons.Default.Redeem, CookieShape,
+                onClick = if (giftVisits.isNotEmpty()) ({ openMoneyList = "gift" }) else null)
+        }
+        fun visitLine(m: Movie, lead: String) = listOf(lead, "${prettyDate(m.date)}, ${m.date.take(4)}", m.theater, money(m.total))
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        when (openMoneyList) {
+            "paid" -> TiePopup("Out of pocket · ${money(s.outOfPocket)}",
+                paidVisits.map { TieItem(it.title, visitLine(it, it.format.ifBlank { "Standard" }), it) },
+                note = "Tickets you paid for yourself, newest first. Tap one to open it.", limit = Int.MAX_VALUE, onOpen = onOpen) { openMoneyList = null }
+            "gift" -> TiePopup("Gift card + voucher · ${giftVisits.size}",
+                giftVisits.map { TieItem(it.title, visitLine(it, it.alist), it) },
+                note = "${s.giftCardMovies} on a gift card, ${s.voucherMovies} with a voucher, newest first. Tap one to open it.",
+                limit = Int.MAX_VALUE, onOpen = onOpen) { openMoneyList = null }
         }
         ConcessionsSection(movies)
 
@@ -822,7 +840,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         }
         }
         StatPage(3, stab) {
-        StreaksSection(movies)
+        StreaksSection(movies, onOpen)
         HabitsSection(movies)
         MultiMovieDaysSection(movies)
         Section("Movies per month", Orange) {
@@ -843,7 +861,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         }
         }
         StatPage(4, stab) {
-        RecordsSection(movies)
+        RecordsSection(movies, onOpen)
         YearCompareSection(movies, subs, vm)
         FilmStatsSection(movies, vm)
         }

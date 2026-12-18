@@ -4,6 +4,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [1.3.3] - Unreleased
 
+### Added
+- **Stats → Money:** tap Out of pocket or Gift card + voucher to see which visits they count (movie, date, theater, price); tap one to open its movie page.
+- **Stats → Habits → Milestones** now show the movie, date and theater for each milestone (First movie, Movie #10…); tap one to open its movie page.
+- A Personal record held by one movie (most expensive ticket, earliest or latest showtime, biggest concession run, most-watched movie) opens that movie when tapped, and so does each movie in a tie popup.
+- Back from a movie page opened in Stats returns to the same stats page and spot.
+
 ### Changed
 - **Ties show everywhere.** Any stat that names one winner now keeps every entry that shares it. The row shows the most recent one plus "+N more", and tapping it opens a popup listing them all, newest first (top 5, then Show all). This covers every Personal record (biggest month, biggest week, most in one day, most-watched movie, most expensive ticket, best month for free tickets, earliest and latest showtime, biggest concession run), Year vs year (top format, top theater, busiest month), favorite day and showtime, best streak, longest gap, best savings month, longest and shortest movie, the Overview top format tile, and the recap's busiest day, busiest month, favorite format and top theater.
 - Lists cut to their top rows (Overview formats, top genres, directors, actors, most-bought concessions) add a "+N more with …" line when rows left out tie with the last one shown.
