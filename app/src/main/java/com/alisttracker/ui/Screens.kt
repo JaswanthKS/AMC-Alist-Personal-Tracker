@@ -174,6 +174,13 @@ private fun AppContent(vm: MainVM) {
         val scope = rememberCoroutineScope()
         val prefs = remember { appCtx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
         val grad = Pal.gradient
+        // keep the "How was …?" prompts in step with the log: visits logged ahead get one, edits move it (see Reminders)
+        val runtimes by vm.runtimes.collectAsState()
+        LaunchedEffect(movies, runtimes) {
+            kotlinx.coroutines.delay(1500)
+            com.alisttracker.Reminders.syncRatePrompts(appCtx, movies, runtimes)
+        }
+        val rateId by vm.rateRequest.collectAsState()
         val navColors = NavigationBarItemDefaults.colors(
             selectedIconColor = Color.White, selectedTextColor = Color.White,
             indicatorColor = Red, unselectedIconColor = Muted, unselectedTextColor = Muted)
@@ -275,6 +282,13 @@ private fun AppContent(vm: MainVM) {
                 },
                 onDelete = { vm.delete(m); editing = null },
                 onDismiss = { editing = null })
+        }
+
+        // opened from a "How was …?" notification: rate that visit right here
+        rateId?.let { id ->
+            val m = movies.find { it.id == id }
+            if (m != null) RateNowDialog(m, onSave = { r -> vm.save(m.copy(rating = r)); vm.rateRequest.value = null }, onDismiss = { vm.rateRequest.value = null })
+            else if (movies.isNotEmpty()) LaunchedEffect(id) { vm.rateRequest.value = null }   // the visit was deleted
         }
 
         askAll?.let { a ->
@@ -615,7 +629,11 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, shape: Shape = RoundedCornerSha
             Text(m.title, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             val whenLine = listOfNotNull(prettyDate(m.date), m.showtime.ifBlank { null }?.let { prettyTime(it) }).joinToString(" · ")
-            Text(whenLine, fontSize = 13.sp, color = InkSoft, maxLines = 1)
+            // a visit still to come is marked Booked
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(whenLine, fontSize = 13.sp, color = InkSoft, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                if (isBooked(m)) Text(" · Booked", fontSize = 13.sp, color = T.primary, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
             val where = listOfNotNull(m.theater.ifBlank { null }, m.screen?.let { "Screen $it" }).joinToString(" · ")
             if (where.isNotBlank()) Text(where, fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(7.dp))
@@ -632,6 +650,25 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, shape: Shape = RoundedCornerSha
             if (m.rating > 0) Text("★".repeat(m.rating), fontSize = 12.sp, color = Gold, modifier = Modifier.padding(top = 4.dp))
         }
     }
+}
+
+/** The star sheet a "How was …?" notification opens. */
+@Composable
+private fun RateNowDialog(m: Movie, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
+    var stars by remember(m.id) { mutableIntStateOf(m.rating) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("How was ${m.title}?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(listOfNotNull("${prettyDate(m.date)}${m.showtime.ifBlank { null }?.let { " · ${prettyTime(it)}" } ?: ""}",
+                    m.theater.ifBlank { null }, m.format.ifBlank { null }).joinToString(" · "), color = Muted, fontSize = 13.sp)
+                StarRating(stars, size = 44.dp, modifier = Modifier.fillMaxWidth(), arrangement = Arrangement.SpaceEvenly) { stars = it }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(stars) }, enabled = stars > 0) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Later") } }
+    )
 }
 
 @Composable

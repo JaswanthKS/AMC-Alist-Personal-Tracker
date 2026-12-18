@@ -74,6 +74,17 @@ fun monthSummary(all: List<Movie>, subs: List<SubPayment>, year: Int, month: Int
 fun aListWeekStart(day: java.time.LocalDate): java.time.LocalDate =
     day.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.FRIDAY))
 
+/** A visit still to come: a later day, or later today with its showtime ahead. */
+fun isBooked(m: Movie, now: java.time.LocalDateTime = java.time.LocalDateTime.now()): Boolean {
+    val day = runCatching { java.time.LocalDate.parse(m.date) }.getOrNull() ?: return false
+    val today = now.toLocalDate()
+    return when {
+        day.isAfter(today) -> true
+        day.isBefore(today) -> false
+        else -> runCatching { java.time.LocalTime.parse(m.showtime) }.getOrNull()?.isAfter(now.toLocalTime()) == true
+    }
+}
+
 /** One A-List week: tickets already watched and tickets booked for later in the week. Both count toward the limit. */
 data class AListWeek(val start: java.time.LocalDate, val watched: Int, val booked: Int) {
     val end: java.time.LocalDate get() = start.plusDays(6)

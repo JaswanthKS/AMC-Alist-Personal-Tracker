@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Theaters
@@ -71,6 +72,21 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
     var working by remember { mutableStateOf(false) }
     var editPlan by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    // reminders (see Reminders.kt); notifications need the app's permission on Android 13 and later
+    var rateOn by remember { mutableStateOf(com.alisttracker.Reminders.rateOn(ctx)) }
+    var streakOn by remember { mutableStateOf(com.alisttracker.Reminders.streakOn(ctx)) }
+    var adsMin by remember { mutableIntStateOf(com.alisttracker.Reminders.adsMinutes(ctx)) }
+    var notifOn by remember { mutableStateOf(com.alisttracker.ReleaseReminders.canNotify(ctx)) }
+    var askedNotif by remember { mutableStateOf(false) }
+    val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifOn = com.alisttracker.ReleaseReminders.canNotify(ctx) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { notifOn = com.alisttracker.ReleaseReminders.canNotify(ctx) }
+    fun turnOnNotifications() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !askedNotif) { askedNotif = true; askNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        else runCatching {
+            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+        }
+    }
     val scope = rememberCoroutineScope()
     val user by vm.user.collectAsState()
     val status by vm.cloud.status.collectAsState()
@@ -96,7 +112,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                 IconButton(onClick = { if (page == "main") onBack() else page = "main" }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Ink) }
                 Text(when (page) {
                     "account" -> "Account"; "colors" -> "Theme"; "data" -> "Data and backup"
-                    "movies" -> "Movie data"; "help" -> "Help and about"; else -> "Settings" },
+                    "movies" -> "Movie data"; "help" -> "Help and about"; "reminders" -> "Reminders"; else -> "Settings" },
                     fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -237,6 +253,57 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                             Text("Unofficial personal project, not affiliated with AMC Theatres. Movie data from TMDB.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
+                    "reminders" -> {
+                        if (!notifOn) SetCard {
+                            SetTitle("Notifications are off")
+                            Text("A-List Tracker can't show reminders until notifications are allowed for it.", fontSize = 13.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = { turnOnNotifications() }) { Text("Allow notifications") }
+                        }
+                        SetCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Rate after the show", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                                    Text("For a movie you logged ahead, a \"How was it?\" notification once it should be over: showtime + ads + the movie's length + 10 minutes. A late show asks at 9 AM.",
+                                        fontSize = 13.sp, color = Muted)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Switch(rateOn, { on ->
+                                    rateOn = on; com.alisttracker.Reminders.setRateOn(ctx, on)
+                                    if (on && !notifOn) turnOnNotifications()
+                                    if (on) com.alisttracker.Reminders.syncRatePrompts(ctx, vm.movies.value, vm.runtimes.value)
+                                })
+                            }
+                            if (rateOn) {
+                                Spacer(Modifier.height(12.dp))
+                                Text("Ads and trailers before the movie", fontSize = 14.sp, color = Ink)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedButton(onClick = { adsMin = (adsMin - 5).coerceAtLeast(0); com.alisttracker.Reminders.setAdsMinutes(ctx, adsMin) }, enabled = adsMin > 0) { Text("−") }
+                                    Text("$adsMin min", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 16.dp))
+                                    OutlinedButton(onClick = { adsMin = (adsMin + 5).coerceAtMost(45); com.alisttracker.Reminders.setAdsMinutes(ctx, adsMin) }, enabled = adsMin < 45) { Text("+") }
+                                }
+                                Text("AMC usually runs 20–30 minutes. Applies to visits you log from now on.", fontSize = 12.sp, color = Muted)
+                            }
+                        }
+                        SetCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Wednesday streak reminder", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                                    Text("At 6 PM on Wednesday, if there's no movie yet in this A-List week (Friday to Thursday), a reminder to watch one by Thursday and keep your streak.",
+                                        fontSize = 13.sp, color = Muted)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Switch(streakOn, { on ->
+                                    streakOn = on; com.alisttracker.Reminders.setStreakOn(ctx, on)
+                                    if (on && !notifOn) turnOnNotifications()
+                                })
+                            }
+                        }
+                        SetCard {
+                            SetTitle("Watchlist releases")
+                            Text("Movies on your watchlist remind you the day before they open and on opening day.", fontSize = 13.sp, color = Muted)
+                        }
+                    }
                     else -> {
                         // who is signed in, as the page's headline card
                         val ink = T.onPrimaryContainer
@@ -316,6 +383,12 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                             SettingRow("Your theaters", when (theaterCount) { 0 -> "None yet · add them on the Lists tab"; 1 -> "1 theater · Lists tab"; else -> "$theaterCount theaters · Lists tab" },
                                 "lists", Icons.Default.Theaters, SunnyShape),
                         )) { key -> if (key == "plan") editPlan = true else onOpenLists() }
+
+                        // ---- reminders: rate after the show, the Wednesday streak reminder ----
+                        SetLabel("Reminders")
+                        SettingRows(listOf(SettingRow("Reminders",
+                            listOfNotNull(if (rateOn) "Rate after the show" else null, if (streakOn) "Wednesday streak" else null).joinToString(" · ").ifBlank { "Off" },
+                            "reminders", Icons.Default.Notifications, CircleShape))) { page = it }
 
                         // ---- your data and the rest ----
                         SetLabel("Your data")

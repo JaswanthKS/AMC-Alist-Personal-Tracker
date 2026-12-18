@@ -92,8 +92,12 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     /** True once this start's first sync has finished, so "no movies yet" really means a new account (see the welcome sheet). */
     val firstSyncDone = kotlinx.coroutines.flow.MutableStateFlow(false)
 
+    /** A visit to rate, from tapping a "How was …?" notification (see Reminders). */
+    val rateRequest = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+
     init {
         ReleaseReminders.schedule(app)
+        Reminders.scheduleStreak(app)
         viewModelScope.launch {
             var wasSignedIn = false
             Auth.user.collect { u ->
@@ -523,6 +527,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         // tidy what was typed and match it to the spelling already in use ("imax" -> "IMAX"), see data/Lists.kt
         val m = Lists.normalize(m0, dao.allOptions(), dao.allMovies().filter { it.id != m0.id })
         dao.upsert(m)
+        if (m.rating > 0 && m.id != 0L) Reminders.clearRatePrompt(getApplication(), m.id)
         MonthWidget.refresh(getApplication())
         // anything newly typed in the form becomes part of the lists
         addMissingOptions(listOf(m), emptySet())
@@ -560,7 +565,22 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         com.alisttracker.ui.Pal.load(applicationContext)
+        takeRateRequest(intent)
         setContent { AppRoot(vm) }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        takeRateRequest(intent)
+    }
+
+    /** Opened from a "How was …?" notification: show that visit's star sheet (once). */
+    private fun takeRateRequest(intent: android.content.Intent?) {
+        val id = intent?.getLongExtra(Reminders.EXTRA_RATE, 0L) ?: 0L
+        if (id != 0L) {
+            vm.rateRequest.value = id
+            intent?.removeExtra(Reminders.EXTRA_RATE)
+        }
     }
 
     override fun onResume() {
