@@ -2,7 +2,16 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
-## [1.4.1] - Unreleased
+## [1.5.0] - Unreleased
+
+### Added
+- **Sign in with an email and password**, next to Continue with Google. New accounts confirm their email before the app opens, with a button to send the message again, and Forgot password emails a reset link. Movies are saved and synced exactly as with Google.
+- **Settings → Account → Change password** for people who sign in with an email.
+
+### Changed
+- **Delete cloud data is now Delete account**: it removes the sign-in as well as the saved data, after confirming it's you (password, or your Google account).
+
+## [1.4.1] - 2026-12-21
 
 ### Changed
 - **Log a visit stays short as your lists grow.** Format and Language show your five most-used options (the chosen one always shows), and "+N more" opens the full list with a search and "+ New". Short lists still show in full.

@@ -19,7 +19,7 @@
 
 [Android build](app/build.gradle.kts) · **1.4.0** (code 18) · [Development changes](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md)
 
-Built as a personal replacement for an Excel tracker. Log every visit, see how much the membership has paid for itself, and look back on your year in movies. Sign in with Google and your data syncs to your own private cloud account, so it follows you across phones and works offline.
+Built as a personal replacement for an Excel tracker. Log every visit, see how much the membership has paid for itself, and look back on your year in movies. Sign in with Google or an email and your data syncs to your own private cloud account, so it follows you across phones and works offline.
 
 ## Contents
 
@@ -65,7 +65,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Watchlist**: search TMDB, add movies, get release reminders, and convert a title into a logged visit.
 - **Reminders**: a "How was it?" notification after a booked show (showtime + ads + the movie's length), and a Wednesday reminder when the A-List week has no movie yet. Both can be turned off in Settings.
 - **Home screen widget**: this month's visits and savings at a glance.
-- **Backup and sync**: JSON backup and restore, styled Excel export, duplicate finder, and Google sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes.
+- **Backup and sync**: JSON backup and restore, styled Excel export, duplicate finder, and Google or email sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes.
 
 ## Looks
 
@@ -89,7 +89,7 @@ Add images to docs/screenshots and list them here, for example:
 | Language | Kotlin 2.0 |
 | UI | Jetpack Compose, Material 3 |
 | Storage | Room (on device) |
-| Sync | Firebase Authentication (Google sign-in) and Firestore |
+| Sync | Firebase Authentication (Google, or email and password) and Firestore |
 | Background work | WorkManager (release, rating and streak reminders) |
 | Images | Coil |
 | Movie data | TMDB API |
@@ -104,7 +104,7 @@ Add images to docs/screenshots and list them here, for example:
    ```properties
    TMDB_TOKEN=your_tmdb_v4_read_access_token
    ```
-3. In the [Firebase console](https://console.firebase.google.com/), create a project, add two Android apps (`com.alisttracker` and `com.alisttracker.dev`), enable **Google** sign-in and **Firestore**, and download `google-services.json` into `app/` (git-ignored). Add your debug keystore's SHA-1 to the apps so sign-in works.
+3. In the [Firebase console](https://console.firebase.google.com/), create a project, add two Android apps (`com.alisttracker` and `com.alisttracker.dev`), enable **Google** and **Email/Password** sign-in and **Firestore**, and download `google-services.json` into `app/` (git-ignored). Add your debug keystore's SHA-1 to the apps so sign-in works.
 4. Run the `app` configuration on a device or emulator.
 
 The debug build installs as **A-List DEV** (`com.alisttracker.dev`) with its own data, so it never touches your real app.

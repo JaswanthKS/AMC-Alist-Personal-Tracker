@@ -16,6 +16,7 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.Firebase
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
@@ -33,6 +34,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.debounce
@@ -49,7 +51,7 @@ import org.json.JSONObject
 import java.math.BigDecimal
 import java.security.MessageDigest
 
-/** "Sign in with Google" → Firebase account. Each Google account has its own private data on every phone it is signed in to. */
+/** Who is signed in, and "Sign in with Google" (email and password are in EmailAuth.kt). Each account has its own private data on every phone it is signed in to. */
 object Auth {
     private suspend fun googleCredential(activity: Activity, autoSelect: Boolean): com.google.firebase.auth.AuthCredential {
         val option = GetGoogleIdOption.Builder()
@@ -91,12 +93,45 @@ object Auth {
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
     }
 
-    /** The signed-in person (or null), updating whenever they sign in or out. */
-    val user: Flow<FirebaseUser?> = callbackFlow {
+    fun hasPassword(u: FirebaseUser?): Boolean = u?.providerData.orEmpty().any { it.providerId == EmailAuthProvider.PROVIDER_ID }
+
+    /** How this person signs in, for Settings. */
+    fun signInLabel(u: FirebaseUser?): String = if (hasPassword(u)) "Signed in with email" else "Signed in with Google"
+
+    /**
+     * The person, once the app may open for them. Someone who signed up with an email has to confirm it first, so
+     * movies can't end up in an account under a mistyped address.
+     */
+    fun ready(u: FirebaseUser?): FirebaseUser? = u?.takeIf { it.isEmailVerified || !hasPassword(it) }
+
+    private val refreshed = MutableSharedFlow<Unit>()
+
+    /** Firebase doesn't announce a newly confirmed email by itself, so [EmailAuth.checkConfirmed] calls this. */
+    suspend fun refresh() = refreshed.emit(Unit)
+
+    private val account: Flow<FirebaseUser?> = merge(callbackFlow {
         val l = com.google.firebase.auth.FirebaseAuth.AuthStateListener { trySend(it.currentUser) }
         Firebase.auth.addAuthStateListener(l)
         awaitClose { Firebase.auth.removeAuthStateListener(l) }
+    }, refreshed.map { Firebase.auth.currentUser })
+
+    /** The signed-in person (or null), updating whenever they sign in or out. */
+    val user: Flow<FirebaseUser?> = account.map { ready(it) }
+
+    /** The address still waiting to be confirmed, or null. */
+    val unconfirmed: Flow<String?> = account.map { unconfirmedEmail(it) }
+    fun unconfirmedEmail(u: FirebaseUser? = Firebase.auth.currentUser): String? = if (u != null && ready(u) == null) u.email.orEmpty() else null
+
+    /** Confirms it's really the owner before the account is deleted: their password, or their Google account. */
+    suspend fun confirmOwner(activity: Activity, password: String): Result<Unit> = runCatching {
+        val u = Firebase.auth.currentUser ?: error("Not signed in")
+        val credential = if (hasPassword(u)) EmailAuthProvider.getCredential(u.email.orEmpty(), password)
+            else googleCredential(activity, autoSelect = false)
+        u.reauthenticate(credential).await()
     }
+
+    /** Removes the sign-in itself. The account's movies are deleted first, by [CloudSync.deleteCloudData]. */
+    suspend fun deleteAccount(): Result<Unit> = runCatching { Firebase.auth.currentUser?.delete()?.await() }
 }
 
 /**

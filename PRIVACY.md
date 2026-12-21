@@ -1,12 +1,12 @@
 # Privacy Policy – A-List Tracker
 
-_Last updated: December 9, 2026_
+_Last updated: December 21, 2026_
 
 A-List Tracker ("the app") is a personal movie-visit tracker. This policy explains what happens to your information.
 
 ## Summary
 
-- You sign in with your Google account so your data can follow you across your own phones.
+- You sign in with your Google account or an email and password so your data can follow you across your own phones.
 - There are no ads and no analytics.
 - Your visits, notes and settings are stored on your device and in your own private area of the app's cloud database (Google Firebase). Only your signed-in account can read or write it.
 - The developer does not sell your data and does not use it for anything other than running the app.
@@ -19,9 +19,9 @@ The app stores the movie visits you enter (title, date, theater, format, price, 
 
 **TMDB (The Movie Database).** To show posters, cast and movie details, the app sends movie titles and release years to the TMDB API and downloads images from TMDB. No account details or personal information are sent. TMDB's privacy policy applies to its service. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-**Google sign-in and Firebase (Google).** The app uses Google Sign-In and Firebase Authentication to identify you (your name, email address and a unique account ID), and Cloud Firestore to store your visits, watchlist, membership payments and app settings under that account ID. Security rules allow only you to read or write that data. It is processed by Google as the service provider; Google's privacy policy applies. The developer can technically access the database as the project administrator but does not look at or use your data.
+**Google sign-in and Firebase (Google).** The app uses Firebase Authentication to identify you. With Google Sign-In it receives your name, email address, profile photo and a unique account ID. With an email and password it stores your email address and a unique account ID; Firebase keeps your password in scrambled (hashed) form, so the developer cannot see it, and sends the messages for confirming your email or resetting your password. The app uses Cloud Firestore to store your visits, watchlist, membership payments and app settings under that account ID. Security rules allow only you to read or write that data. It is processed by Google as the service provider; Google's privacy policy applies. The developer can technically access the database as the project administrator but does not look at or use your data.
 
-**Deleting your data.** In Settings, "Delete cloud data" permanently deletes everything stored in your account for this app and clears the phone. You can also email the contact below to ask for deletion.
+**Deleting your data.** In Settings, "Delete account" permanently deletes everything stored in your account for this app, removes the account and clears the phone. You can also email the contact below to ask for deletion.
 
 ## Backups and exports
 

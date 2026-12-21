@@ -10,7 +10,8 @@ app/src/main/java/com/alisttracker/
 ├── Reminders.kt           "How was it?" rating prompts after booked shows and the Wednesday streak reminder
 ├── data/
 │   ├── Data.kt            Room entities (movies, watchlist, options, subscription payments), DAO and database
-│   ├── Cloud.kt           Google sign-in (Credential Manager) and Firestore sync (CloudSync)
+│   ├── Cloud.kt           Who is signed in, Google sign-in (Credential Manager) and Firestore sync (CloudSync)
+│   ├── EmailAuth.kt       Email and password sign-in: create, confirm, reset
 │   ├── Posters.kt         TMDB search and image URLs
 │   ├── FilmInfo.kt        Runtime, genres, directors and cast parsed from TMDB details
 │   ├── Lists.kt           The lists the user can extend (theaters, formats, languages, swag)
