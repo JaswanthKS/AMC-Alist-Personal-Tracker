@@ -49,19 +49,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alisttracker.data.Lists
 import com.alisttracker.data.OptType
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+
+/** For names typed into a list: "amc empire 25" starts each word with a capital, and Done closes the keyboard. */
+internal val NameKeyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done)
 
 /*
  * Pieces of the Log a visit form that keep it short as your lists grow:
@@ -72,6 +83,7 @@ import com.alisttracker.data.OptType
 /**
  * A text box with its label inside the box (a filled Material field). The outlined kind cut a dark notch
  * around its raised label ("Fee $"), which showed as a black patch on the grey fields.
+ * [autoFocus] puts the cursor in it as soon as it appears, for a box that opens because "+ New" was tapped.
  */
 @Composable
 internal fun FormField(
@@ -86,11 +98,23 @@ internal fun FormField(
     isError: Boolean = false,
     highlight: Boolean = false,
     supportingText: String? = null,
+    autoFocus: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val requester = remember { FocusRequester() }
+    val window = LocalWindowInfo.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(autoFocus) {
+        if (!autoFocus) return@LaunchedEffect
+        // a menu that was just tapped still holds the focus; ask once it has closed, or the request is lost
+        snapshotFlow { window.isWindowFocused }.first { it }
+        delay(120)
+        runCatching { requester.requestFocus() }
+        keyboard?.show()
+    }
     val shape = RoundedCornerShape(16.dp)
     val edge = when {
         isError -> Modifier.border(1.5.dp, Red, shape)
@@ -118,7 +142,7 @@ internal fun FormField(
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                 errorIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth().then(edge),
+            modifier = Modifier.fillMaxWidth().focusRequester(requester).then(edge),
         )
         if (supportingText != null)
             Text(supportingText, fontSize = 11.sp, color = Muted, modifier = Modifier.padding(start = 14.dp, top = 4.dp))
@@ -146,19 +170,30 @@ internal fun ChipChoice(
     val inList = ranked.any { it.equals(value, ignoreCase = true) }
     val custom = value.isNotBlank() && !inList
     var adding by remember { mutableStateOf(false) }
-    LaunchedEffect(value) { if (inList) adding = false }   // picked from the sheet
+    // what is being typed is kept apart from the choice, so passing a name already in the list on the way
+    // ("IMAX" while typing "IMAX Laser") doesn't close the box, and an emptied box goes back to the last choice
+    var draft by remember { mutableStateOf("") }
+    var before by remember { mutableStateOf(if (inList) value else "") }
+    LaunchedEffect(value) { if (inList && draft.isNotBlank() && !value.equals(draft.trim(), ignoreCase = true)) adding = false }   // picked from the sheet
+    fun startNew() {
+        if (inList) before = value
+        draft = if (custom) value else ""
+        adding = true
+    }
     Text(label, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         shown.forEach { o -> PickChip(o, o.equals(value, ignoreCase = true) && !adding) { adding = false; onChange(o) } }
         trailing?.invoke()
         if (hidden > 0) {
             // a name typed in (not in the list yet) stays on screen as its own chip; "+ New" itself is in the sheet
-            if (custom) PickChip(value, true) { adding = true }
+            if (custom) PickChip(value, true) { startNew() }
             MoreChip(hidden, onMore)
-        } else PickChip(if (custom) value else "+ New", custom || adding) { adding = true }
+        } else PickChip(if (custom) value else "+ New", custom || adding) { startNew() }
     }
     if (adding || custom) FormField(
-        if (inList) "" else value, { onChange(it.take(Lists.MAX_LEN)) }, "New ${label.lowercase()}", Modifier.fillMaxWidth())
+        if (adding) draft else value,
+        { t -> draft = t.take(Lists.MAX_LEN); adding = true; onChange(draft.ifBlank { before }) },
+        "New ${label.lowercase()}", Modifier.fillMaxWidth(), keyboardOptions = NameKeyboard, autoFocus = adding)
 }
 
 /** "+4 more", with an arrow, in the chip row. */
@@ -310,7 +345,7 @@ private fun NewItemRow(what: String, seed: String, known: List<String>, onAdd: (
     } else Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         FormField(
             text, { text = it.take(Lists.MAX_LEN) }, "New $what", Modifier.weight(1f),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
+            autoFocus = true, keyboardOptions = NameKeyboard, keyboardActions = KeyboardActions(onDone = { add() }))
         Spacer(Modifier.width(8.dp))
         Button(
             onClick = { add() }, enabled = Lists.clean(text).isNotEmpty(),

@@ -11,6 +11,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Changed
 - **Delete cloud data is now Delete account**: it removes the sign-in as well as the saved data, after confirming it's you (password, or your Google account).
 
+### Fixed
+- **+ New theater puts the cursor in the New theater box** instead of jumping to Movie. Closing any menu, date or time picker, or message no longer jumps to the first text box and opens the keyboard. "+ New" for format, language and swag opens ready to type as well.
+- Typing a new format or language that starts with one you already have ("IMAX Laser") no longer closes the box halfway, and clearing it goes back to your last choice.
+- Prices accept a comma ("12,50") and only digits; concessions used to read that as 1250. Price and number boxes open the number keyboard.
+- Subscription payment: Save is off until the year, month and amount are valid, instead of doing nothing.
+- Lists: Done on the keyboard adds the item.
+
 ## [1.4.1] - 2026-12-21
 
 ### Changed
