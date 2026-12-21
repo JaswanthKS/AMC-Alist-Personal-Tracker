@@ -143,6 +143,7 @@ private fun StartStep(onEmail: () -> Unit) {
 }
 
 /** Sign in, create an account, or ask for a password reset link: the same form with different fields. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun EmailForm(step: Step, email: String, onEmail: (String) -> Unit, go: (Step) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -266,6 +267,7 @@ private fun ConfirmEmail(email: String, onStartOver: () -> Unit) {
 }
 
 /** A password box with a show/hide eye, used here and when deleting an account. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun PasswordField(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier,
