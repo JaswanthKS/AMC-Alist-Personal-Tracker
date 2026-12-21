@@ -141,7 +141,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                                 OutlinedButton(onClick = { confirmOut = true }, enabled = !working) { Text("Sign out") }
                                 TextButton(onClick = { confirmDelete = true }, enabled = !working) { Text(if (working) "Working…" else "Delete account", color = Red) }
                             }
-                            if (com.alisttracker.data.Auth.hasPassword(user)) TextButton(enabled = !working, onClick = {
+                            if (com.alisttracker.data.Auth.hasPassword(user)) TextButton(enabled = !working, contentPadding = PaddingValues(vertical = 8.dp), onClick = {
                                 val email = user?.email.orEmpty()
                                 working = true
                                 scope.launch {

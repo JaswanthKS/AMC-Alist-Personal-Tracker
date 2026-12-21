@@ -17,6 +17,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Prices accept a comma ("12,50") and only digits; concessions used to read that as 1250. Price and number boxes open the number keyboard.
 - Subscription payment: Save is off until the year, month and amount are valid, instead of doing nothing.
 - Lists: Done on the keyboard adds the item.
+- Log: a booked visit shows its full time ("7:00 PM"), and one visit reads "1 AMC visit".
 
 ## [1.4.1] - 2026-12-21
 

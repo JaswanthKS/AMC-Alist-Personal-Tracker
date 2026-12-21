@@ -384,7 +384,7 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
             Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     PageTitle(title)
-                    Text(when (scope) { 0 -> "$amcCount AMC visits"; 1 -> "${movies.size - amcCount} at other theaters"; else -> "${watch.size} to watch" },
+                    Text(when (scope) { 0 -> "$amcCount AMC visit${if (amcCount == 1) "" else "s"}"; 1 -> "${movies.size - amcCount} at other theaters"; else -> "${watch.size} to watch" },
                         fontSize = 14.sp, color = Muted)
                 }
                 val account by vm.user.collectAsState()
@@ -592,6 +592,7 @@ private val EdgeWidth = 18.dp
  * The torn edge is drawn behind the row rather than laid out as a full-height column, so a row is measured
  * once (no intrinsic-height pass), which keeps scrolling the Log smooth.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MovieRow(m: Movie, rewatch: Boolean = false, shape: Shape = RoundedCornerShape(24.dp), onTag: ((String) -> Unit)? = null, onClick: () -> Unit) {
     val accent = formatColor(m.format)
@@ -630,10 +631,10 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, shape: Shape = RoundedCornerSha
             Text(m.title, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             val whenLine = listOfNotNull(prettyDate(m.date), m.showtime.ifBlank { null }?.let { prettyTime(it) }).joinToString(" · ")
-            // a visit still to come is marked Booked
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(whenLine, fontSize = 13.sp, color = InkSoft, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                if (isBooked(m)) Text(" · Booked", fontSize = 13.sp, color = T.primary, fontWeight = FontWeight.Bold, maxLines = 1)
+            // a visit still to come is marked Booked, on a line of its own when the row is narrow (it used to cut off "PM")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(whenLine, fontSize = 13.sp, color = InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (isBooked(m)) Text("Booked", fontSize = 13.sp, color = T.primary, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             val where = listOfNotNull(m.theater.ifBlank { null }, m.screen?.let { "Screen $it" }).joinToString(" · ")
             if (where.isNotBlank()) Text(where, fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
