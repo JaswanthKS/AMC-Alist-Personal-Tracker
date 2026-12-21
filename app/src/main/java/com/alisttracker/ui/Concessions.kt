@@ -80,8 +80,10 @@ fun ConcessionsEditor(bought: Boolean, onBought: (Boolean) -> Unit, rows: Mutabl
             rows.forEachIndexed { i, r ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Surface2).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(r.what, { r.what = it }, label = { Text("What did you buy?") }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(r.price, { r.price = it }, label = { Text("Price") }, singleLine = true, modifier = Modifier.width(96.dp))
+                        OutlinedTextField(r.what, { r.what = it }, label = { Text("What did you buy?") }, singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Next), modifier = Modifier.weight(1f))
+                        OutlinedTextField(r.price, { r.price = com.alisttracker.data.Lists.money(it) }, label = { Text("Price") }, singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Done), modifier = Modifier.width(96.dp))
                     }
                     Choice("Paid with", r.pay, CONC_PAY_OPTIONS) { r.pay = it }
                     if (rows.size > 1) Text("Remove", color = Red, fontSize = 12.sp, modifier = Modifier.clickable { rows.removeAt(i) }.padding(vertical = 2.dp))

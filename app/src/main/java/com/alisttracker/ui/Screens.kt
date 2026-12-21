@@ -213,6 +213,7 @@ private fun AppContent(vm: MainVM) {
         val tabs = listOf("Log" to Icons.Default.Theaters, "Stats" to Icons.Default.Insights, "Rewind" to Icons.Default.History, "Lists" to Icons.Default.Tune)
 
         Box(Modifier.fillMaxSize()) {
+            FocusRest()   // first, so closing a menu or dialog never lands in a text box
             var refreshing by remember { mutableStateOf(false) }
             PullToRefreshBox(
                 isRefreshing = refreshing,
@@ -383,7 +384,7 @@ fun LogScreen(title: String, subtitle: String, movies: List<Movie>, watch: List<
             Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     PageTitle(title)
-                    Text(when (scope) { 0 -> "$amcCount AMC visits"; 1 -> "${movies.size - amcCount} at other theaters"; else -> "${watch.size} to watch" },
+                    Text(when (scope) { 0 -> "$amcCount AMC visit${if (amcCount == 1) "" else "s"}"; 1 -> "${movies.size - amcCount} at other theaters"; else -> "${watch.size} to watch" },
                         fontSize = 14.sp, color = Muted)
                 }
                 val account by vm.user.collectAsState()
@@ -591,6 +592,7 @@ private val EdgeWidth = 18.dp
  * The torn edge is drawn behind the row rather than laid out as a full-height column, so a row is measured
  * once (no intrinsic-height pass), which keeps scrolling the Log smooth.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MovieRow(m: Movie, rewatch: Boolean = false, shape: Shape = RoundedCornerShape(24.dp), onTag: ((String) -> Unit)? = null, onClick: () -> Unit) {
     val accent = formatColor(m.format)
@@ -629,10 +631,10 @@ fun MovieRow(m: Movie, rewatch: Boolean = false, shape: Shape = RoundedCornerSha
             Text(m.title, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             val whenLine = listOfNotNull(prettyDate(m.date), m.showtime.ifBlank { null }?.let { prettyTime(it) }).joinToString(" · ")
-            // a visit still to come is marked Booked
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(whenLine, fontSize = 13.sp, color = InkSoft, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                if (isBooked(m)) Text(" · Booked", fontSize = 13.sp, color = T.primary, fontWeight = FontWeight.Bold, maxLines = 1)
+            // a visit still to come is marked Booked, on a line of its own when the row is narrow (it used to cut off "PM")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(whenLine, fontSize = 13.sp, color = InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (isBooked(m)) Text("Booked", fontSize = 13.sp, color = T.primary, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             val where = listOfNotNull(m.theater.ifBlank { null }, m.screen?.let { "Screen $it" }).joinToString(" · ")
             if (where.isNotBlank()) Text(where, fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1097,21 +1099,24 @@ private fun OptionSection(
     val items = remember(options, type) { options.filter { it.type == type } }
     var text by remember { mutableStateOf("") }
     val ctx = LocalContext.current
+    fun add() {
+        // same check for every list: tidy the name, refuse blanks and repeats (upper/lower case ignored)
+        val r = Lists.checkNew(type, text, options)
+        android.widget.Toast.makeText(ctx, r.message, android.widget.Toast.LENGTH_SHORT).show()
+        val v = r.value
+        if (v != null) { onAdd(v); text = "" }
+    }
     Section(title, accent) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 text, { text = it.take(Lists.MAX_LEN) }, singleLine = true,
                 placeholder = { Text("Add new…", color = Muted) },
+                keyboardOptions = NameKeyboard,
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { add() }),
                 modifier = Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             Button(
-                onClick = {
-                    // same check for every list: tidy the name, refuse blanks and repeats (upper/lower case ignored)
-                    val r = Lists.checkNew(type, text, options)
-                    android.widget.Toast.makeText(ctx, r.message, android.widget.Toast.LENGTH_SHORT).show()
-                    val v = r.value
-                    if (v != null) { onAdd(v); text = "" }
-                },
+                onClick = { add() },
                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = if (Pal.light) Color.White else Color.Black)
             ) { Text("Add") }
         }
@@ -1136,20 +1141,23 @@ fun SubDialog(onSave: (SubPayment) -> Unit, onDismiss: () -> Unit) {
     var y by remember { mutableStateOf(now.year.toString()) }
     var m by remember { mutableStateOf(now.monthValue.toString()) }
     var a by remember { mutableStateOf("30.00") }
+    val yy = y.toIntOrNull(); val mm = m.toIntOrNull(); val aa = a.toDoubleOrNull()
+    val ok = yy != null && yy in 2000..2100 && mm != null && mm in 1..12 && aa != null
+    val digits = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Subscription payment") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(y, { y = it }, label = { Text("Year") }, singleLine = true)
-                OutlinedTextField(m, { m = it }, label = { Text("Month (1-12)") }, singleLine = true)
-                OutlinedTextField(a, { a = it }, label = { Text("Amount") }, singleLine = true)
+                OutlinedTextField(y, { y = it.filter { c -> c.isDigit() }.take(4) }, label = { Text("Year") }, singleLine = true, keyboardOptions = digits)
+                OutlinedTextField(m, { m = it.filter { c -> c.isDigit() }.take(2) }, label = { Text("Month (1-12)") }, singleLine = true, keyboardOptions = digits)
+                OutlinedTextField(a, { a = Lists.money(it) }, label = { Text("Amount") }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val yy = y.toIntOrNull(); val mm = m.toIntOrNull(); val aa = a.toDoubleOrNull()
-                if (yy != null && mm != null && mm in 1..12 && aa != null) onSave(SubPayment(yy, mm, aa))
+            TextButton(enabled = ok, onClick = {
+                if (ok && yy != null && mm != null && aa != null) onSave(SubPayment(yy, mm, aa))
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
@@ -1294,7 +1302,9 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
     )
     var confirmDelete by remember { mutableStateOf(false) }
     val money2 = (ticket.toDoubleOrNull() ?: 0.0) + (fee.toDoubleOrNull() ?: 0.0)
-    val decimal = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+    val decimal = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Done)
+    // tapping a picker puts the keyboard away first, so it doesn't come back over the form afterwards
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
 
     var newTheater by remember { mutableStateOf(false) }
     val ratingWord = when (rating) { 5 -> "Loved it"; 4 -> "Really good"; 3 -> "Good"; 2 -> "Okay"; 1 -> "Not for me"; else -> "Tap a star" }.let { if (ratingFromPrev && !ratingTouched && rating > 0) "$it · from last time" else it }
@@ -1336,7 +1346,7 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
             }
             val matched = posterNow != null || (initial != null && initial.title == title.trim() && title.isNotBlank())
             FormField(
-                title, { title = it }, "Movie", Modifier.fillMaxWidth(), highlight = matched,
+                title, { title = it }, "Movie", Modifier.fillMaxWidth(), highlight = matched, keyboardOptions = NameKeyboard,
                 leadingIcon = if (posterNow != null) {
                     {
                         Box(Modifier.padding(start = 6.dp).width(30.dp).height(44.dp).clip(RoundedCornerShape(8.dp)).background(Surface1)) {
@@ -1385,13 +1395,13 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
 
             // ---- when and where ----
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TapField(Icons.Default.DateRange, "Date", runCatching { prettyDate(date) }.getOrDefault(date), Modifier.weight(1f)) { showPicker = true }
-                TapField(Icons.Default.Schedule, "Showtime", if (showtime.isBlank()) "Not set" else prettyTime(showtime), Modifier.weight(1f), error = triedSave && "Showtime" in missing) { showTimePicker = true }
+                TapField(Icons.Default.DateRange, "Date", runCatching { prettyDate(date) }.getOrDefault(date), Modifier.weight(1f)) { focus.clearFocus(); showPicker = true }
+                TapField(Icons.Default.Schedule, "Showtime", if (showtime.isBlank()) "Not set" else prettyTime(showtime), Modifier.weight(1f), error = triedSave && "Showtime" in missing) { focus.clearFocus(); showTimePicker = true }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(2.2f)) {
                     var open by remember { mutableStateOf(false) }
-                    TapField(Icons.Default.Place, "Theater", theater.ifBlank { "Choose" }, Modifier.fillMaxWidth(), error = triedSave && "Theater" in missing) { open = true }
+                    TapField(Icons.Default.Place, "Theater", theater.ifBlank { "Choose" }, Modifier.fillMaxWidth(), error = triedSave && "Theater" in missing) { focus.clearFocus(); open = true }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                         theaters.forEach { t -> DropdownMenuItem(text = { Text(t) }, onClick = { theater = t; newTheater = false; open = false }) }
                         DropdownMenuItem(text = { Text("+ New theater") }, onClick = { newTheater = true; theater = ""; open = false })
@@ -1400,9 +1410,10 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
                 FormField(
                     screen, { screen = it.filter { c -> c.isDigit() }.take(3); screenTouched = true; screenAuto = false }, "Screen", Modifier.weight(1f),
                     isError = triedSave && "Screen number" in missing, supportingText = if (screenAuto) "From your visits" else null,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done))
             }
-            if (newTheater) FormField(theater, { theater = it.take(Lists.MAX_LEN) }, "New theater", Modifier.fillMaxWidth())
+            if (newTheater) FormField(theater, { theater = it.take(Lists.MAX_LEN) }, "New theater", Modifier.fillMaxWidth(),
+                isError = triedSave && "Theater" in missing, keyboardOptions = NameKeyboard, autoFocus = true)
 
             // ---- format, with 3D as one of the chips ----
             ChipChoice("Format", format, formats, trailing = { PickChip("3D", threeD) { threeD = !threeD } }, onMore = { picking = "Format" }) { format = it }
@@ -1412,8 +1423,8 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
             val ticketKinds = listOf("Yes", "No", "Gift Card", "Voucher")
             ConnectedButtonGroup(listOf("A-List", "Paid", "Gift card", "Voucher"), ticketKinds.indexOf(alist), { alist = ticketKinds[it] }, fontSize = 13)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FormField(ticket, { ticket = it }, "Ticket $", Modifier.weight(1f), keyboardOptions = decimal, isError = triedSave && "Ticket price" in missing)
-                FormField(fee, { fee = it }, "Fee $", Modifier.weight(1f), keyboardOptions = decimal)
+                FormField(ticket, { ticket = Lists.money(it) }, "Ticket $", Modifier.weight(1f), keyboardOptions = decimal.copy(imeAction = androidx.compose.ui.text.input.ImeAction.Next), isError = triedSave && "Ticket price" in missing)
+                FormField(fee, { fee = Lists.money(it) }, "Fee $", Modifier.weight(1f), keyboardOptions = decimal)
                 Column(
                     Modifier.weight(1.1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(T.tertiaryContainer).padding(horizontal = 12.dp),
                     verticalArrangement = Arrangement.Center
@@ -1446,7 +1457,8 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
                 Spacer(Modifier.height(14.dp))
                 SwagField(swag) { swagOpen = true }
             }
-            FormField(notes, { notes = it }, "Notes", Modifier.fillMaxWidth(), singleLine = false, minLines = 2)
+            FormField(notes, { notes = it }, "Notes", Modifier.fillMaxWidth(), singleLine = false, minLines = 2,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences))
 
             if (onDelete != null) OutlinedButton(
                 onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -1544,10 +1556,11 @@ private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 fun Choice(label: String, value: String, options: List<String>, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     Box {
         OutlinedTextField(
             value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            trailingIcon = { IconButton({ open = true }) { Icon(Icons.Default.ArrowDropDown, null) } })
+            trailingIcon = { IconButton({ focus.clearFocus(); open = true }) { Icon(Icons.Default.ArrowDropDown, null) } })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o -> DropdownMenuItem(text = { Text(o) }, onClick = { onChange(o); open = false }) }
         }

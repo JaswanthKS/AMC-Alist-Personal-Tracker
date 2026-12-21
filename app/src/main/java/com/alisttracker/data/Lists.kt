@@ -72,6 +72,16 @@ object Lists {
     fun clean(raw: String): String =
         raw.replace(junk, " ").replace(spaces, " ").trim().take(MAX_LEN).trim()
 
+    /**
+     * A price as it is typed: digits and one decimal point, two decimals at most. A comma counts as the point
+     * ("12,50" is 12.50), unless there is a point too ("1,234.50").
+     */
+    fun money(raw: String): String {
+        val t = (if ('.' in raw) raw.replace(",", "") else raw.replace(',', '.')).filter { it.isDigit() || it == '.' }
+        val point = t.indexOf('.')
+        return if (point < 0) t.take(6) else t.take(point).take(6) + "." + t.drop(point + 1).replace(".", "").take(2)
+    }
+
     /** "IMAX 3D" is the IMAX format with the 3D box ticked (the sheet stores it that way too). Returns the format and whether it was 3D. */
     fun splitFormat(value: String): Pair<String, Boolean> {
         val v = clean(value)

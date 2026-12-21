@@ -122,14 +122,14 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 ProfileAvatar(user?.photoUrl?.toString(), (user?.displayName?.firstOrNull() ?: user?.email?.firstOrNull() ?: '?'), 56.dp)
                                 Column(Modifier.weight(1f)) {
-                                    Text(user?.displayName ?: "Signed in with Google", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                                    Text(user?.displayName?.ifBlank { null } ?: com.alisttracker.data.Auth.signInLabel(user), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                                     Text(user?.email ?: "", fontSize = 14.sp, color = Muted, maxLines = 1)
                                 }
                             }
                         }
                         SetCard {
                             SetTitle("Sync")
-                            Text("Your movies are saved in your Google account and appear on every phone you sign in to. Changes sync by themselves, even after being offline.", fontSize = 13.sp, color = Muted)
+                            Text("Your movies are saved in your account and appear on every phone you sign in to. Changes sync by themselves, even after being offline.", fontSize = 13.sp, color = Muted)
                             Spacer(Modifier.height(6.dp))
                             Text(status, fontSize = 12.sp, color = Muted)
                             Spacer(Modifier.height(8.dp))
@@ -139,8 +139,18 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                             SetTitle("Account")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedButton(onClick = { confirmOut = true }, enabled = !working) { Text("Sign out") }
-                                TextButton(onClick = { confirmDelete = true }, enabled = !working) { Text(if (working) "Working…" else "Delete cloud data", color = Red) }
+                                TextButton(onClick = { confirmDelete = true }, enabled = !working) { Text(if (working) "Working…" else "Delete account", color = Red) }
                             }
+                            if (com.alisttracker.data.Auth.hasPassword(user)) TextButton(enabled = !working, contentPadding = PaddingValues(vertical = 8.dp), onClick = {
+                                val email = user?.email.orEmpty()
+                                working = true
+                                scope.launch {
+                                    com.alisttracker.data.EmailAuth.sendReset(email)
+                                        .onSuccess { Toast.makeText(ctx, "We sent a link to $email. Check spam too.", Toast.LENGTH_LONG).show() }
+                                        .onFailure { Toast.makeText(ctx, com.alisttracker.data.EmailAuth.describe(it), Toast.LENGTH_LONG).show() }
+                                    working = false
+                                }
+                            }) { Text("Change password") }
                         }
                     }
                     "colors" -> {
@@ -315,7 +325,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                                 ProfileAvatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 52.dp)
                                 Column(Modifier.weight(1f)) {
                                     Text(shown.ifBlank { "Your account" }, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = ink)
-                                    Text(if (status.startsWith("Synced")) "Synced · $movieCount movies" else (user?.email ?: "Signed in with Google"),
+                                    Text(if (status.startsWith("Synced")) "Synced · $movieCount movies" else (user?.email ?: com.alisttracker.data.Auth.signInLabel(user)),
                                         fontSize = 13.sp, color = ink.copy(alpha = 0.9f), maxLines = 1)
                                 }
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = ink)
@@ -433,20 +443,32 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
         }) { Text("Sign out") } },
         dismissButton = { TextButton(onClick = { confirmOut = false }) { Text("Cancel") } }
     )
-    if (confirmDelete) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete your cloud data?") },
-        text = { Text("This permanently deletes every movie, payment and list saved in your account for this app, and clears this phone. It cannot be undone. Make a backup file first if you want to keep a copy.") },
-        confirmButton = { TextButton(onClick = {
+    if (confirmDelete) DeleteAccountDialog(
+        needsPassword = com.alisttracker.data.Auth.hasPassword(user),
+        onDismiss = { confirmDelete = false },
+        onDelete = { password ->
             confirmDelete = false; working = true
             scope.launch {
-                vm.cloud.deleteCloudData()
-                    .onSuccess { com.alisttracker.data.Auth.signOut(ctx) }
+                val auth = com.alisttracker.data.Auth
+                // confirm the owner first, so nothing is deleted unless the account can be removed as well
+                val owner = auth.confirmOwner(ctx as android.app.Activity, password)
+                val problem = owner.exceptionOrNull()
+                if (problem != null) {
+                    if (!auth.cancelled(problem)) Toast.makeText(ctx, "Nothing was deleted. " + when {
+                        auth.hasPassword(user) && problem is com.google.firebase.auth.FirebaseAuthInvalidCredentialsException -> "That password isn’t right."
+                        else -> com.alisttracker.data.EmailAuth.describe(problem)
+                    }, Toast.LENGTH_LONG).show()
+                } else vm.cloud.deleteCloudData()
+                    .onSuccess {
+                        val gone = auth.deleteAccount().isSuccess
+                        auth.signOut(ctx)
+                        Toast.makeText(ctx, if (gone) "Your account and its data were deleted"
+                            else "Your data was deleted, but the sign-in wasn’t. Write to contact@spacecuriosity.com to remove it.", Toast.LENGTH_LONG).show()
+                    }
                     .onFailure { Toast.makeText(ctx, "Couldn't delete: ${it.message ?: "error"}", Toast.LENGTH_LONG).show() }
                 working = false
             }
-        }) { Text("Delete", color = Red) } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+        }
     )
     rewatchFix?.let { f ->
         AlertDialog(
@@ -596,4 +618,25 @@ private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: ()
         }
         Spacer(Modifier.height(4.dp))
     }
+}
+
+/** The last check before an account goes. People who sign in with an email type their password; Google asks for itself. */
+@Composable
+private fun DeleteAccountDialog(needsPassword: Boolean, onDismiss: () -> Unit, onDelete: (password: String) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete your account?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("This permanently deletes every movie, payment and list saved in your account, removes the account, and clears this phone. It cannot be undone. Make a backup file first if you want to keep a copy.")
+                if (needsPassword) PasswordField(password, { password = it }, "Your password", Modifier.fillMaxWidth())
+                else Text("Google will ask you to pick your account to confirm.")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onDelete(password) }, enabled = !needsPassword || password.isNotEmpty()) { Text("Delete", color = Red) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }

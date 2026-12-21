@@ -2,7 +2,24 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
-## [1.4.1] - Unreleased
+## [1.5.0] - Unreleased
+
+### Added
+- **Sign in with an email and password**, next to Continue with Google. New accounts confirm their email before the app opens, with a button to send the message again, and Forgot password emails a reset link. Movies are saved and synced exactly as with Google.
+- **Settings → Account → Change password** for people who sign in with an email.
+
+### Changed
+- **Delete cloud data is now Delete account**: it removes the sign-in as well as the saved data, after confirming it's you (password, or your Google account).
+
+### Fixed
+- **+ New theater puts the cursor in the New theater box** instead of jumping to Movie. Closing any menu, date or time picker, or message no longer jumps to the first text box and opens the keyboard. "+ New" for format, language and swag opens ready to type as well.
+- Typing a new format or language that starts with one you already have ("IMAX Laser") no longer closes the box halfway, and clearing it goes back to your last choice.
+- Prices accept a comma ("12,50") and only digits; concessions used to read that as 1250. Price and number boxes open the number keyboard.
+- Subscription payment: Save is off until the year, month and amount are valid, instead of doing nothing.
+- Lists: Done on the keyboard adds the item.
+- Log: a booked visit shows its full time ("7:00 PM"), and one visit reads "1 AMC visit".
+
+## [1.4.1] - 2026-12-21
 
 ### Changed
 - **Log a visit stays short as your lists grow.** Format and Language show your five most-used options (the chosen one always shows), and "+N more" opens the full list with a search and "+ New". Short lists still show in full.

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -45,13 +46,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /** Material 3 motion: sheets come in with the emphasized decelerate curve and leave with the accelerate one. */
 private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+
+/**
+ * An invisible resting place for the cursor. When a menu or dialog closes, Android gives focus to the first thing on
+ * the screen that takes it, which used to be a text box (Movie in Log a visit), so the form jumped there and the
+ * keyboard opened. Put this first on the screen and nothing jumps.
+ */
+@Composable
+internal fun FocusRest() = Box(Modifier.size(1.dp).clearAndSetSemantics { }.focusable())
 
 /** Slides the sheet away, then runs the given action (dismiss, save, show results). */
 typealias CloseSheet = (then: () -> Unit) -> Unit
@@ -92,6 +103,9 @@ internal fun SheetOverlay(
             }
         }
     }
+    // a box being typed in behind this sheet lets go, so its keyboard doesn't stay up over the sheet
+    val focus = LocalFocusManager.current
+    LaunchedEffect(Unit) { focus.clearFocus() }
     LaunchedEffect(Unit) { progress.animateTo(1f, tween(380, easing = EmphasizedDecelerate)) }
     BackHandler { close(dismiss) }
 

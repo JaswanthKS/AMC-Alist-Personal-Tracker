@@ -27,6 +27,16 @@ class ListsTest {
         assertEquals("", Lists.clean(" \n "))
     }
 
+    @Test fun readsPricesAsTyped() {
+        assertEquals("12.50", Lists.money("12.50"))
+        assertEquals("12.50", Lists.money("12,50"))
+        assertEquals("1234.50", Lists.money("$1,234.50"))
+        assertEquals("12.", Lists.money("12."))
+        assertEquals(".5", Lists.money(".5"))
+        assertEquals("12.34", Lists.money("12.3.456"))
+        assertEquals("", Lists.money("abc"))
+    }
+
     @Test fun addingToAList() {
         assertEquals("AMC River East 21", Lists.checkNew(OptType.THEATER, " AMC River  East 21 ", opts).value)
         assertEquals(null, Lists.checkNew(OptType.THEATER, "AMC Empire 25", opts).value)       // already there

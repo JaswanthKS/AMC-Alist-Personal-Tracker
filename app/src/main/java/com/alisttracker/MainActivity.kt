@@ -73,7 +73,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     val options = dao.options().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The signed-in person (null = signed out). The app shows the sign-in screen until this is set. */
-    val user = kotlinx.coroutines.flow.MutableStateFlow(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser)
+    val user = kotlinx.coroutines.flow.MutableStateFlow(Auth.ready(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser))
 
     /** Keeps this phone and the person's account in step (see data/Cloud.kt). */
     val cloud = CloudSync(app, dao, viewModelScope,
