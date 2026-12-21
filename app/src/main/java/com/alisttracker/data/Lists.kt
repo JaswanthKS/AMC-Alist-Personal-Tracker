@@ -14,7 +14,8 @@ class ListKind(
     val label: String,                   // heading on the Lists tab of the app
     val fallback: String,                // used when the field is left empty ("" = it may stay empty)
     val get: (Movie) -> String,
-    val set: (Movie, String) -> Movie
+    val set: (Movie, String) -> Movie,
+    val multi: Boolean = false           // a visit can have several at once, saved as "Poster + Pin"
 )
 
 object Lists {
@@ -24,8 +25,42 @@ object Lists {
         ListKind(OptType.THEATER, "Theaters", "", { it.theater }, { m, v -> m.copy(theater = v) }),
         ListKind(OptType.FORMAT, "Formats", "Standard", { it.format }, { m, v -> m.copy(format = v) }),
         ListKind(OptType.LANGUAGE, "Languages", "English", { it.language }, { m, v -> m.copy(language = v) }),
-        ListKind(OptType.SWAG, "Swag / freebies", "", { it.swag }, { m, v -> m.copy(swag = v) })
+        ListKind(OptType.SWAG, "Swag / freebies", "", { it.swag }, { m, v -> m.copy(swag = v) }, multi = true)
     )
+
+    /** How a visit with several swag items stores them ("Poster + Pin"), the same way old visits typed it by hand. */
+    const val JOIN = " + "
+    private val plus = Regex("\\s*\\+\\s*")
+
+    /** The separate items in one value: "Poster + Pin" is two for swag; the other lists hold one item per value. */
+    fun parts(type: String, value: String): List<String> =
+        (if (kind(type)?.multi == true) value.split(plus) else listOf(value)).map { clean(it) }.filter { it.isNotEmpty() }
+
+    /** Several items back into one value, without repeats (upper/lower case ignored). */
+    fun joinParts(items: List<String>): String = items.map { clean(it) }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.joinToString(JOIN)
+
+    /** Whether a visit's value for this list includes [item] (for swag, any one of its items). */
+    fun uses(type: String, value: String, item: String): Boolean =
+        value.equals(item, ignoreCase = true) || parts(type, value).any { it.equals(item, ignoreCase = true) }
+
+    /** A list for the movie form: the items used most on your visits first; ties keep the list's own order. */
+    fun byUse(options: List<String>, used: List<String>): List<String> {
+        val counts = used.filter { it.isNotBlank() }.groupingBy { it.lowercase() }.eachCount()
+        return options.withIndex()
+            .sortedWith(compareByDescending<IndexedValue<String>> { counts[it.value.lowercase()] ?: 0 }.thenBy { it.index })
+            .map { it.value }
+    }
+
+    /**
+     * The chips the form shows before "More": the first [cap] of [ranked], with the chosen one always among them.
+     * When hiding would only save one chip, everything shows.
+     */
+    fun shortList(ranked: List<String>, chosen: String, cap: Int): List<String> {
+        if (ranked.size <= cap + 1) return ranked
+        val top = ranked.take(cap)
+        val pick = ranked.firstOrNull { it.equals(chosen, ignoreCase = true) }
+        return if (pick == null || top.any { it.equals(chosen, ignoreCase = true) }) top else top.dropLast(1) + pick
+    }
 
     fun kind(type: String): ListKind? = kinds.firstOrNull { it.type == type }
 
@@ -52,15 +87,19 @@ object Lists {
     /** Every spelling in use for one list: the list itself first, then whatever is on logged movies. */
     fun known(type: String, options: List<Option>, movies: List<Movie>): List<String> {
         val k = kind(type)
-        return (options.filter { it.type == type }.map { it.value } + (if (k == null) emptyList() else movies.map { k.get(it) }))
-            .filter { it.isNotBlank() }.distinct()
+        val raw = options.filter { it.type == type }.map { it.value } + (if (k == null) emptyList() else movies.map { k.get(it) })
+        return (if (k?.multi == true) raw.flatMap { parts(type, it) } else raw).filter { it.isNotBlank() }.distinct()
     }
 
     /** A movie as it should be saved: list fields tidied, matched to the existing spelling, and never left in a state the sheet can't keep. */
     fun normalize(m: Movie, options: List<Option>, movies: List<Movie>): Movie {
         val (fmt, is3d) = splitFormat(m.format)
         var out = m.copy(format = fmt, threeD = m.threeD || is3d)
-        for (k in kinds) out = k.set(out, canonical(k.get(out), known(k.type, options, movies)).ifBlank { k.fallback })
+        for (k in kinds) {
+            val known = known(k.type, options, movies)
+            val v = if (k.multi) joinParts(parts(k.type, k.get(out)).map { canonical(it, known) }) else canonical(k.get(out), known)
+            out = k.set(out, v.ifBlank { k.fallback })
+        }
         return out
     }
 

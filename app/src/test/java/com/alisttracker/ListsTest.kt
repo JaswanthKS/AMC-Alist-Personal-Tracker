@@ -75,6 +75,41 @@ class ListsTest {
             Lists.newFromSheet(OptType.FORMAT, listOf("Vistavision", "ScreenX"), opts, setOf(Lists.seenKey(OptType.FORMAT, "Vistavision"))))
     }
 
+    @Test fun severalSwagItemsOnOneVisit() {
+        assertEquals(listOf("Poster", "Collectible Ticket"), Lists.parts(OptType.SWAG, "Poster + Collectible Ticket"))
+        assertEquals(listOf("Poster", "Pin"), Lists.parts(OptType.SWAG, " Poster+Pin "))
+        assertEquals(emptyList<String>(), Lists.parts(OptType.SWAG, "  "))
+        assertEquals(listOf("IMAX + more"), Lists.parts(OptType.FORMAT, "IMAX + more"))   // only swag is split
+        assertEquals("Poster + Pin", Lists.joinParts(listOf("Poster", " Pin ", "poster")))
+        // saving matches each item to the spelling already in use and stores them joined
+        val n = Lists.normalize(mv(s = "poster+ film cell"), opts, logged)
+        assertEquals("Poster + film cell", n.swag)
+        assertEquals(n, Lists.normalize(n, opts, logged))
+        // a pair typed by hand on an old visit still counts for each item
+        assertEquals(true, Lists.uses(OptType.SWAG, "Poster + Collectible Ticket", "collectible ticket"))
+        assertEquals(true, Lists.uses(OptType.SWAG, "Poster + Collectible Ticket", "Poster + Collectible Ticket"))
+        assertEquals(false, Lists.uses(OptType.SWAG, "Poster + Collectible Ticket", "Pin"))
+        assertEquals(listOf("Poster", "Pin", "Collectible Ticket"),
+            Lists.known(OptType.SWAG, listOf(Option(OptType.SWAG, "Poster"), Option(OptType.SWAG, "Pin + Collectible Ticket")), emptyList()))
+    }
+
+    @Test fun formShowsMostUsedChipsFirst() {
+        val all = listOf("Standard", "IMAX", "IMAX 70mm", "70mm", "Dolby Cinema", "Prime", "XL", "4DX")
+        val used = listOf("Dolby Cinema", "IMAX", "dolby cinema", "Standard", "IMAX", "Dolby Cinema")
+        val ranked = Lists.byUse(all, used)
+        assertEquals(listOf("Dolby Cinema", "IMAX", "Standard", "IMAX 70mm", "70mm", "Prime", "XL", "4DX"), ranked)
+        assertEquals(listOf("Dolby Cinema", "IMAX", "Standard", "IMAX 70mm", "70mm"), Lists.shortList(ranked, "IMAX", 5))
+        // the chosen one is always on screen, in place of the last chip
+        assertEquals(listOf("Dolby Cinema", "IMAX", "Standard", "IMAX 70mm", "4DX"), Lists.shortList(ranked, "4dx", 5))
+        // a typed-in value that is not in the list doesn't push anything out
+        assertEquals(listOf("Dolby Cinema", "IMAX", "Standard", "IMAX 70mm", "70mm"), Lists.shortList(ranked, "ScreenX", 5))
+        // hiding a single chip isn't worth a "More" chip
+        assertEquals(6, Lists.shortList(ranked.take(6), "", 5).size)
+        assertEquals(5, Lists.shortList(ranked.take(7), "", 5).size)
+        // a new account keeps the list's own order
+        assertEquals(all, Lists.byUse(all, emptyList()))
+    }
+
     @Test fun everyListWorksTheSameWay() {
         assertEquals(Lists.kinds.size, Lists.kinds.map { it.type }.distinct().size)
         for (k in Lists.kinds) assertEquals("Zed", k.get(k.set(mv(), "Zed")))
