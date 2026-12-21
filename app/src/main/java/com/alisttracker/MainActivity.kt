@@ -541,7 +541,8 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     /** Adds list values found on these movies that the lists don't have yet (upper/lower case ignored). */
     private suspend fun addMissingOptions(ms: List<Movie>, seen: Set<String>) {
         val opts = dao.allOptions()
-        Lists.kinds.forEach { k -> Lists.newFromSheet(k.type, ms.map { k.get(it) }, opts, seen).forEach { dao.addOption(Option(k.type, it, 999)) } }
+        // a visit with "Poster + Pin" adds Poster and Pin, never the pair as one item
+        Lists.kinds.forEach { k -> Lists.newFromSheet(k.type, ms.flatMap { Lists.parts(k.type, k.get(it)) }, opts, seen).forEach { dao.addOption(Option(k.type, it, 999)) } }
     }
     /** Every list value this phone has had or has seen in the sheet. Used so that something removed here doesn't come back from the sheet. */
     private fun seenLists(): Set<String> = sheetPrefs.getStringSet("lists_seen", emptySet())?.toSet() ?: emptySet()

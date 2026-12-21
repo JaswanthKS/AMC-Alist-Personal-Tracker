@@ -2,6 +2,18 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
+## [1.4.1] - Unreleased
+
+### Changed
+- **Log a visit stays short as your lists grow.** Format and Language show your five most-used options (the chosen one always shows), and "+N more" opens the full list with a search and "+ New". Short lists still show in full.
+- **Swag is a single "Add swag" button.** It opens a list where you tick everything you got, so a poster and a ticket on one visit no longer need their own "Poster + Collectible Ticket" option. Older visits saved that way show as both items, and the Lists tab counts each one.
+- **More details and Popcorn and extras fold** to a one-line summary ("English · AMC theater", "No concessions · no swag"); tap to open them.
+- Text boxes in the form have their label inside the box.
+
+### Fixed
+- "You saved" showed the fee as a saving before a ticket price was typed; it now shows "—" until there is one.
+- A black patch behind the raised "Fee $" (and other) labels in Log a visit.
+
 ## [1.4.0] - 2026-12-18
 
 ### Added
@@ -132,6 +144,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - Initial versions: movie log, savings tracking, ratings, filters, concessions, share card styles, a home screen widget and a privacy policy.
 
+[1.4.1]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.2.0...v1.3.0

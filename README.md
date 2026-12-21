@@ -38,7 +38,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 ### Logging
 - **Movie log**: date, showtime, theater, screen, format, language, 3D, notes, swag and rating for every visit, with search and filters.
 - **Smart title search**: suggestions come from your own history first, then from every film TMDB knows, with poster and year.
-- **Full-screen log form**: pick date, showtime, theater, format, language, A-List type and swag with a tap, and see the total as you type.
+- **Full-screen log form**: pick date, showtime, theater, format, language, A-List type and swag with a tap, and see the total as you type. Your most-used formats and languages show as chips with the rest one tap away, swag takes several items at once, and the rarely changed sections fold away.
 - **Add-your-own options**: theaters, formats, languages and swag lists grow as you use them, and the Lists tab shows one list at a time with how often each item is used.
 - **Booked visits**: tickets logged ahead are marked Booked in the log until the showtime passes.
 - **Duplicate check**: saving the same movie on the same day and showtime twice asks first.

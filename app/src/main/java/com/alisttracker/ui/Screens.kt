@@ -1062,7 +1062,7 @@ fun ListsScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<Optio
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val k = kinds.getOrNull(page)
             if (k != null) {
-                OptionSection(k.label, accents[page % accents.size], k.type, options, { v -> movies.count { m -> k.get(m) == v } }, { vm.addOption(k.type, it) }) { pendingDelete = it }
+                OptionSection(k.label, accents[page % accents.size], k.type, options, { v -> movies.count { m -> Lists.uses(k.type, k.get(m), v) } }, { vm.addOption(k.type, it) }) { pendingDelete = it }
             } else {
                 Section("A-List types", Green) {
                     listOf("Yes", "No", "Gift Card", "Voucher").forEach {
@@ -1201,10 +1201,18 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
 
     fun opt(t: String, extra: List<String>) =
         (options.filter { it.type == t }.map { it.value } + extra).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
-    val formats = opt(OptType.FORMAT, existing.map { it.format })
-    val languages = opt(OptType.LANGUAGE, existing.map { it.language })
+    // most used first, so the chips you need are the ones on screen and the rest wait behind "More"
+    val formats = remember(options, existing) { Lists.byUse(opt(OptType.FORMAT, existing.map { it.format }), existing.map { it.format }) }
+    val languages = remember(options, existing) { Lists.byUse(opt(OptType.LANGUAGE, existing.map { it.language }), existing.map { it.language }) }
     val theaters = opt(OptType.THEATER, existing.map { it.theater })
-    val swagOpts = opt(OptType.SWAG, existing.map { it.swag })
+    // swag is pick-several: "Poster + Collectible Ticket" on an old visit is two items here
+    val swagOpts = remember(options, existing) {
+        val used = existing.flatMap { Lists.parts(OptType.SWAG, it.swag) }
+        Lists.byUse((options.filter { it.type == OptType.SWAG }.map { it.value } + existing.map { it.swag })
+            .flatMap { Lists.parts(OptType.SWAG, it) }.distinctBy { it.lowercase() }, used)
+    }
+    var picking by remember { mutableStateOf<String?>(null) }   // "Format" or "Language" while its full list is open
+    var swagOpen by remember { mutableStateOf(false) }
 
     /** The visit as filled in, or null while it can't be saved yet (no title, or a broken date). */
     fun build(): Movie? {
@@ -1291,9 +1299,6 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
     var newTheater by remember { mutableStateOf(false) }
     val ratingWord = when (rating) { 5 -> "Loved it"; 4 -> "Really good"; 3 -> "Good"; 2 -> "Okay"; 1 -> "Not for me"; else -> "Tap a star" }.let { if (ratingFromPrev && !ratingTouched && rating > 0) "$it · from last time" else it }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = Surface2, unfocusedContainerColor = Surface2,
-        focusedBorderColor = T.primary, unfocusedBorderColor = Color.Transparent)
     // A full-height sheet with Material's full-screen-dialog header: close on the left, the title, and Save
     // on the right, so Save is always on screen however far down the form or the keyboard is.
     SheetOverlay(
@@ -1330,8 +1335,8 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
                 else -> null
             }
             val matched = posterNow != null || (initial != null && initial.title == title.trim() && title.isNotBlank())
-            OutlinedTextField(
-                title, { title = it }, singleLine = true, label = { Text("Movie") },
+            FormField(
+                title, { title = it }, "Movie", Modifier.fillMaxWidth(), highlight = matched,
                 leadingIcon = if (posterNow != null) {
                     {
                         Box(Modifier.padding(start = 6.dp).width(30.dp).height(44.dp).clip(RoundedCornerShape(8.dp)).background(Surface1)) {
@@ -1342,11 +1347,6 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
                     { Icon(Icons.Default.Search, null, tint = Muted) }
                 },
                 trailingIcon = if (matched) { { Icon(Icons.Default.Check, "Found", tint = T.primary) } } else null,
-                shape = RoundedCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Surface2, unfocusedContainerColor = Surface2,
-                    focusedBorderColor = T.primary, unfocusedBorderColor = if (matched) T.primary else Color.Transparent),
-                modifier = Modifier.fillMaxWidth()
             )
             if (pickedTitle == title.trim() && pickedPoster.isNotBlank())
                 Text("Found on TMDB · poster added", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(start = 14.dp))
@@ -1397,34 +1397,30 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
                         DropdownMenuItem(text = { Text("+ New theater") }, onClick = { newTheater = true; theater = ""; open = false })
                     }
                 }
-                OutlinedTextField(
-                    screen, { screen = it.filter { c -> c.isDigit() }.take(3); screenTouched = true; screenAuto = false }, label = { Text("Screen") }, singleLine = true, isError = triedSave && "Screen number" in missing,
-                    supportingText = if (screenAuto) { { Text("From your visits", fontSize = 11.sp) } } else null,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                    shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
+                FormField(
+                    screen, { screen = it.filter { c -> c.isDigit() }.take(3); screenTouched = true; screenAuto = false }, "Screen", Modifier.weight(1f),
+                    isError = triedSave && "Screen number" in missing, supportingText = if (screenAuto) "From your visits" else null,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
             }
-            if (newTheater) OutlinedTextField(
-                theater, { theater = it.take(Lists.MAX_LEN) }, label = { Text("New theater") }, singleLine = true,
-                shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.fillMaxWidth())
+            if (newTheater) FormField(theater, { theater = it.take(Lists.MAX_LEN) }, "New theater", Modifier.fillMaxWidth())
 
             // ---- format, with 3D as one of the chips ----
-            ChipChoice("Format", format, formats, trailing = { PickChip("3D", threeD) { threeD = !threeD } }) { format = it }
+            ChipChoice("Format", format, formats, trailing = { PickChip("3D", threeD) { threeD = !threeD } }, onMore = { picking = "Format" }) { format = it }
 
             // ---- ticket and money ----
             Text("Ticket", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             val ticketKinds = listOf("Yes", "No", "Gift Card", "Voucher")
             ConnectedButtonGroup(listOf("A-List", "Paid", "Gift card", "Voucher"), ticketKinds.indexOf(alist), { alist = ticketKinds[it] }, fontSize = 13)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(ticket, { ticket = it }, label = { Text("Ticket $") }, singleLine = true, keyboardOptions = decimal, isError = triedSave && "Ticket price" in missing,
-                    shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
-                OutlinedTextField(fee, { fee = it }, label = { Text("Fee $") }, singleLine = true, keyboardOptions = decimal,
-                    shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.weight(1f))
+                FormField(ticket, { ticket = it }, "Ticket $", Modifier.weight(1f), keyboardOptions = decimal, isError = triedSave && "Ticket price" in missing)
+                FormField(fee, { fee = it }, "Fee $", Modifier.weight(1f), keyboardOptions = decimal)
                 Column(
-                    Modifier.weight(1.1f).padding(top = 8.dp).height(56.dp).clip(RoundedCornerShape(16.dp)).background(T.tertiaryContainer).padding(horizontal = 12.dp),
+                    Modifier.weight(1.1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(T.tertiaryContainer).padding(horizontal = 12.dp),
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(if (alist == "Yes") "You saved" else "Total", fontSize = 12.sp, color = T.onTertiaryContainer)
-                    Text(money(money2), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = T.onTertiaryContainer, maxLines = 1)
+                    // nothing to show until there is a ticket price (the fee alone isn't a saving)
+                    Text(if (ticket.isBlank()) "—" else money(money2), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = T.onTertiaryContainer, maxLines = 1)
                 }
             }
 
@@ -1436,16 +1432,21 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
             StarRating(rating, size = 44.dp, modifier = Modifier.fillMaxWidth(), arrangement = Arrangement.SpaceEvenly) { ratingTouched = true; rating = it }
 
             // ---- everything else ----
-            Section("More details", Purple) {
-                ChipChoice("Language", language, languages) { language = it }
+            // folded to a one-line summary: these rarely change from visit to visit
+            FoldSection("More details", Purple, "${language.ifBlank { "English" }} · ${if (amc) "AMC theater" else "Not an AMC theater"}") {
+                ChipChoice("Language", language, languages, onMore = { picking = "Language" }) { language = it }
                 SwitchRow("AMC theater (counts toward A-List stats)", amc) { amc = it }
             }
-            Section("Popcorn and extras", Orange) {
+            val concTotal = if (concBought) concRows.sumOf { it.toItem().price } else 0.0
+            val swagNow = Lists.parts(OptType.SWAG, swag)
+            FoldSection("Popcorn and extras", Orange,
+                (if (concTotal > 0) "Concessions ${money(concTotal)}" else "No concessions") + " · " +
+                    (if (swagNow.isEmpty()) "no swag" else swagNow.joinToString(", "))) {
                 ConcessionsEditor(concBought, { concBought = it }, concRows)
-                ChipChoice("Swag / freebies", swag, swagOpts, noneLabel = "None") { swag = it }
+                Spacer(Modifier.height(14.dp))
+                SwagField(swag) { swagOpen = true }
             }
-            OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, minLines = 2,
-                shape = RoundedCornerShape(16.dp), colors = fieldColors, modifier = Modifier.fillMaxWidth())
+            FormField(notes, { notes = it }, "Notes", Modifier.fillMaxWidth(), singleLine = false, minLines = 2)
 
             if (onDelete != null) OutlinedButton(
                 onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -1492,11 +1493,18 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
             }
         ) { DatePicker(state = st) }
     }
+
+    // the full lists open over the form
+    when (picking) {
+        "Format" -> OptionSheet("Format", formats, format, onDismiss = { picking = null }) { format = it }
+        "Language" -> OptionSheet("Language", languages, language, onDismiss = { picking = null }) { language = it }
+    }
+    if (swagOpen) SwagSheet(swagOpts, swag, onDismiss = { swagOpen = false }) { swag = it }
 }
 
 /** A Material filter chip: tap to pick; the chosen one fills in and gets a check. */
 @Composable
-private fun PickChip(label: String, on: Boolean, onClick: () -> Unit) {
+internal fun PickChip(label: String, on: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.height(36.dp).clip(RoundedCornerShape(10.dp))
             .background(if (on) T.secondaryContainer else Color.Transparent)
@@ -1507,25 +1515,6 @@ private fun PickChip(label: String, on: Boolean, onClick: () -> Unit) {
         if (on) { Icon(Icons.Default.Check, null, tint = T.onSecondaryContainer, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
         Text(label, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) T.onSecondaryContainer else Ink, maxLines = 1)
     }
-}
-
-/** Options as chips; "+ New" lets you type one that is not in the list yet. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ChipChoice(label: String, value: String, options: List<String>, noneLabel: String? = null, trailing: (@Composable () -> Unit)? = null, onChange: (String) -> Unit) {
-    val inList = options.any { it.equals(value, ignoreCase = true) }
-    var adding by remember { mutableStateOf(false) }
-    Text(label, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (noneLabel != null) PickChip(noneLabel, value.isBlank() && !adding) { adding = false; onChange("") }
-        options.forEach { o -> PickChip(o, o.equals(value, ignoreCase = true) && !adding) { adding = false; onChange(o) } }
-        trailing?.invoke()
-        val custom = value.isNotBlank() && !inList
-        PickChip(if (custom) value else "+ New", custom || adding) { adding = true }
-    }
-    if (adding || (value.isNotBlank() && !inList)) OutlinedTextField(
-        if (inList) "" else value, { onChange(it.take(Lists.MAX_LEN)) }, singleLine = true,
-        placeholder = { Text("Type a new one", color = Muted) }, modifier = Modifier.fillMaxWidth())
 }
 
 /** A field that opens a picker when tapped (date, showtime). */
