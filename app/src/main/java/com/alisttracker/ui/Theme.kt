@@ -58,34 +58,34 @@ internal class Tones(
     val tertiary: Color, val tertiaryContainer: Color, val onTertiaryContainer: Color,
 )
 
-/** Dark look: Material 3 tones grown from the app's cinema red, with gold for savings. */
+/** Dark look: neutral greys with marquee amber, so posters carry the colour. */
 private val CinemaDark = Tones(
-    surface = Color(0xFF1A1111), containerLow = Color(0xFF231918), container = Color(0xFF271D1C),
-    containerHigh = Color(0xFF322827), containerHighest = Color(0xFF3D3231),
-    onSurface = Color(0xFFF1DEDC), onSurfaceVariant = Color(0xFFD8C2BF), outline = Color(0xFFA08C8A), outlineVariant = Color(0xFF534341),
-    primary = Color(0xFFFFB4AB), onPrimary = Color(0xFF690005), primaryContainer = Color(0xFF93000A), onPrimaryContainer = Color(0xFFFFDAD6),
-    secondaryContainer = Color(0xFF5D3F3B), onSecondaryContainer = Color(0xFFFFDAD6),
-    tertiary = Color(0xFFE7C48C), tertiaryContainer = Color(0xFF5A4316), onTertiaryContainer = Color(0xFFFFDEA8),
+    surface = Color(0xFF121214), containerLow = Color(0xFF1A1A1D), container = Color(0xFF1E1E22),
+    containerHigh = Color(0xFF26262B), containerHighest = Color(0xFF313138),
+    onSurface = Color(0xFFF4F1EA), onSurfaceVariant = Color(0xFFB9B6C0), outline = Color(0xFF8A8791), outlineVariant = Color(0xFF44444D),
+    primary = Color(0xFFFFC247), onPrimary = Color(0xFF1D1403), primaryContainer = Color(0xFFFFC247), onPrimaryContainer = Color(0xFF1D1403),
+    secondaryContainer = Color(0xFF33333C), onSecondaryContainer = Color(0xFFF4F1EA),
+    tertiary = Color(0xFFFFC247), tertiaryContainer = Color(0xFF3D2F0C), onTertiaryContainer = Color(0xFFFFE0A0),
 )
 
 /** Black look: the dark tones on a true-black page. */
 private val CinemaBlack = Tones(
-    surface = Color.Black, containerLow = Color(0xFF120B0B), container = Color(0xFF1A1111),
-    containerHigh = Color(0xFF231918), containerHighest = Color(0xFF2E2424),
-    onSurface = CinemaDark.onSurface, onSurfaceVariant = CinemaDark.onSurfaceVariant, outline = CinemaDark.outline, outlineVariant = Color(0xFF3B2E2D),
+    surface = Color.Black, containerLow = Color(0xFF101013), container = Color(0xFF151519),
+    containerHigh = Color(0xFF1F1F24), containerHighest = Color(0xFF2A2A31),
+    onSurface = CinemaDark.onSurface, onSurfaceVariant = CinemaDark.onSurfaceVariant, outline = CinemaDark.outline, outlineVariant = Color(0xFF3E3E47),
     primary = CinemaDark.primary, onPrimary = CinemaDark.onPrimary, primaryContainer = CinemaDark.primaryContainer, onPrimaryContainer = CinemaDark.onPrimaryContainer,
     secondaryContainer = CinemaDark.secondaryContainer, onSecondaryContainer = CinemaDark.onSecondaryContainer,
     tertiary = CinemaDark.tertiary, tertiaryContainer = CinemaDark.tertiaryContainer, onTertiaryContainer = CinemaDark.onTertiaryContainer,
 )
 
-/** Light look: the same red and gold, in light tones. */
+/** Light look: the same amber on warm white, deepened where it is used for text. */
 private val CinemaLight = Tones(
-    surface = Color(0xFFFFF8F7), containerLow = Color(0xFFFFF0EE), container = Color(0xFFFCEAE7),
-    containerHigh = Color(0xFFF6E4E2), containerHighest = Color(0xFFF1DEDC),
-    onSurface = Color(0xFF231918), onSurfaceVariant = Color(0xFF534341), outline = Color(0xFF857371), outlineVariant = Color(0xFFD8C2BF),
-    primary = Color(0xFFB3261E), onPrimary = Color.White, primaryContainer = Color(0xFFFFDAD6), onPrimaryContainer = Color(0xFF410002),
-    secondaryContainer = Color(0xFFF7DCD8), onSecondaryContainer = Color(0xFF2C1512),
-    tertiary = Color(0xFF775A0B), tertiaryContainer = Color(0xFFFFDEA8), onTertiaryContainer = Color(0xFF271900),
+    surface = Color(0xFFFFFBF5), containerLow = Color(0xFFF8F3EA), container = Color(0xFFF2EDE3),
+    containerHigh = Color(0xFFEBE5DA), containerHighest = Color(0xFFE3DDD1),
+    onSurface = Color(0xFF1E1B16), onSurfaceVariant = Color(0xFF5A5548), outline = Color(0xFF7D776A), outlineVariant = Color(0xFFCBC3B2),
+    primary = Color(0xFF7A5200), onPrimary = Color.White, primaryContainer = Color(0xFFFFC247), onPrimaryContainer = Color(0xFF1D1403),
+    secondaryContainer = Color(0xFFEDE3CF), onSecondaryContainer = Color(0xFF2A2210),
+    tertiary = Color(0xFF7A5200), tertiaryContainer = Color(0xFFFFE3AE), onTertiaryContainer = Color(0xFF2A1D00),
 )
 
 private fun tonesOf(c: ColorScheme) = Tones(
@@ -188,9 +188,9 @@ object Pal {
     val yearCard: List<Color> get() = when (mode) {
         Mode.Sky -> if (sky.dark) listOf(sky.stops.first(), sky.stops.last())
             else listOf(lerp(sky.accent, Color.Black, 0.10f), lerp(sky.accent, Color.Black, 0.55f))
-        Mode.Dark -> listOf(Color(0xFF3A1D1B), Color(0xFF160D0D))
-        Mode.Black -> listOf(Color(0xFF1A1111), Color(0xFF08080C))
-        Mode.Light -> listOf(Color(0xFF8C1D18), Color(0xFF2B0B0A))
+        Mode.Dark -> listOf(Color(0xFF2A2420), Color(0xFF121214))
+        Mode.Black -> listOf(Color(0xFF1A1714), Color(0xFF08080A))
+        Mode.Light -> listOf(Color(0xFF7A5200), Color(0xFF2A1D00))
     }
 
     /**
@@ -263,8 +263,8 @@ internal val InkSoft: Color get() = when {
 internal val Gold: Color get() = when {
     Pal.mode == Mode.Sky -> Pal.sky.accent
     Pal.usingWallpaper -> T.tertiary
-    Pal.light -> Color(0xFFA87512)
-    else -> Color(0xFFE6B85C)
+    Pal.light -> Color(0xFF8A5E00)
+    else -> Color(0xFFFFC247)
 }
 internal val Teal: Color get() = if (Pal.light) Color(0xFF17948A) else Color(0xFF2EC4B6)
 internal val Purple: Color get() = if (Pal.light) Color(0xFF6B4BDB) else Color(0xFF9B7BFF)

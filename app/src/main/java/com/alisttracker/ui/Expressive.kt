@@ -65,7 +65,7 @@ import kotlin.math.sin
 @Composable
 fun PageTitle(text: String, modifier: Modifier = Modifier, color: Color = Ink) {
     Text(
-        text, modifier, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp, color = color,
+        text, modifier, fontFamily = Display, fontSize = 42.sp, lineHeight = 44.sp, fontWeight = FontWeight.Black, color = color,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }

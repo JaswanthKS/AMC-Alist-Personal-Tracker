@@ -4,6 +4,17 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [1.6.0] - Unreleased
 
+### Changed
+- **A new look.** Tall poster lettering, one amber accent, and pages with far fewer boxes. Wallpaper colors and Skies still work, in Settings.
+- **The Log opens on what's next:** your next booked movie with its artwork and a countdown, then how many A-List movies you have left this week.
+- **Log a visit fills in a ticket.** Save sits at the bottom of the screen and says what is still missing.
+- **The movie page takes its color from the poster.** Change poster, refresh and delete are in one menu, and Share ticket has its own button.
+- **Stats opens with what A-List has saved you**, a bar for every month, and your formats in one bar. All five pages fit across the top.
+- The bar at the bottom stays put while you scroll, with Log a visit in the middle of every page.
+
+### Added
+- **Rewind plays your year as a story**, one fact at a time.
+
 ### Fixed
 - **Every movie you have seen is counted the same way everywhere.** Movies at other theaters were counted in Stats records and habits but not in Rewind, the year card, Movies per month or Watched more than once. They now count in all of them. A-List savings still count A-List tickets only.
 - **Average ticket includes the convenience fee**, like every other price in the app.
