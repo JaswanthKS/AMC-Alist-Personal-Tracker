@@ -13,7 +13,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - The bar at the bottom stays put while you scroll, with Log a visit in the middle of every page.
 
 ### Added
-- **Rewind plays your year as a story**, one fact at a time.
+- **Rewind plays your year as a story**, one fact at a time. Tap the right side for the next page and the left to go back.
 
 ### Fixed
 - **Every movie you have seen is counted the same way everywhere.** Movies at other theaters were counted in Stats records and habits but not in Rewind, the year card, Movies per month or Watched more than once. They now count in all of them. A-List savings still count A-List tickets only.

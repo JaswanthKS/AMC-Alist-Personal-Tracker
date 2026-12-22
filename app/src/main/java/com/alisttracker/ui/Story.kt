@@ -2,7 +2,6 @@ package com.alisttracker.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -11,11 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,7 +21,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alisttracker.data.Movie
@@ -69,7 +70,14 @@ private val Grounds = listOf(
     Color(0xFF6FD3E3) to Color(0xFF04252B), Color(0xFFFFC247) to Color(0xFF1D1403),
 )
 
-/** The year as a full-screen story, one fact at a time. */
+/** Where a tap at [x] takes the story: the left third goes back, the rest goes on. Null closes it, past the last page. */
+internal fun storyTap(x: Float, width: Float, at: Int, count: Int): Int? = when {
+    x < width / 3f -> (at - 1).coerceAtLeast(0)
+    at < count - 1 -> at + 1
+    else -> null
+}
+
+/** The year as a full-screen story, one fact at a time. Tap the right side for the next page and the left for the one before. */
 @Composable
 internal fun StoryScreen(year: Int, pages: List<StoryPage>, onClose: () -> Unit) {
     if (pages.isEmpty()) { LaunchedEffect(Unit) { onClose() }; return }
@@ -79,7 +87,16 @@ internal fun StoryScreen(year: Int, pages: List<StoryPage>, onClose: () -> Unit)
     val (ground, ink) = Grounds[i % Grounds.size]
     val bg by animateColorAsState(ground, label = "story")
     BackHandler { if (i > 0) at = i - 1 else onClose() }
-    Column(Modifier.fillMaxSize().background(bg).pointerInput(Unit) { detectTapGestures { } }.statusBarsPadding().navigationBarsPadding()) {
+    val close by rememberUpdatedState(onClose)
+    val count by rememberUpdatedState(pages.size)
+    Column(Modifier.fillMaxSize().background(bg)
+        .pointerInput(year) { detectTapGestures { p -> storyTap(p.x, size.width.toFloat(), at, count)?.let { at = it } ?: close() } }
+        // the same two moves for TalkBack, which can't tell the sides apart
+        .semantics {
+            onClick(if (i < pages.lastIndex) "Next" else "Close") { if (i < pages.lastIndex) at = i + 1 else onClose(); true }
+            if (i > 0) customActions = listOf(CustomAccessibilityAction("Back") { at = i - 1; true })
+        }
+        .statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             pages.indices.forEach { k -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = if (k <= i) 1f else 0.3f))) }
         }
@@ -108,14 +125,8 @@ internal fun StoryScreen(year: Int, pages: List<StoryPage>, onClose: () -> Unit)
                 Text(page.key, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(top = 6.dp))
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (i > 0) OutlinedButton(onClick = { at = i - 1 }, shape = RoundedCornerShape(20.dp), border = BorderStroke(2.dp, ink), modifier = Modifier.height(56.dp)) {
-                Text("Back", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ink)
-            }
-            Button(
-                onClick = { if (i < pages.lastIndex) at = i + 1 else onClose() }, shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = ground), modifier = Modifier.weight(1f).height(56.dp)
-            ) { Text(if (i < pages.lastIndex) "Next" else "Done", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-        }
+        // only the first page explains itself; after that the bars at the top show where you are
+        Text(if (i == 0) "Tap the right side for next, the left to go back" else "", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp))
     }
 }

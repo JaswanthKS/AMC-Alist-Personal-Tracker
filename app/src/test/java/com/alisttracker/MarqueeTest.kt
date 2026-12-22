@@ -7,6 +7,7 @@ import com.alisttracker.ui.daysAway
 import com.alisttracker.ui.leftLine
 import com.alisttracker.ui.saveLabel
 import com.alisttracker.ui.storyPages
+import com.alisttracker.ui.storyTap
 import com.alisttracker.ui.upNext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -45,8 +46,15 @@ class MarqueeTest {
         assertEquals("Choose a movie", saveLabel(false, listOf("Theater"), null))
         assertEquals("Add screen number to save", saveLabel(true, listOf("Screen number"), null))
         assertEquals("2 details missing", saveLabel(true, listOf("Theater", "Showtime"), null))
-        assertEquals("Save, \$30.58 covered", saveLabel(true, emptyList(), 30.58))
+        assertEquals("Save · \$30.58 covered", saveLabel(true, emptyList(), 30.58))
         assertEquals("Save", saveLabel(true, emptyList(), null))
+    }
+
+    @Test fun storyTapsLikeStories() {
+        assertEquals(1, storyTap(800f, 1000f, 0, 4))
+        assertEquals(1, storyTap(100f, 1000f, 2, 4))
+        assertEquals(0, storyTap(100f, 1000f, 0, 4))   // nothing before the first page
+        assertNull(storyTap(800f, 1000f, 3, 4))        // past the last page: close
     }
 
     @Test fun storyCountsEveryTheaterAndSavesOnlyAList() {

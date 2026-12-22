@@ -198,7 +198,7 @@ private fun AppContent(vm: MainVM) {
             (view.context as? android.app.Activity)?.window?.let { w ->
                 androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
                     isAppearanceLightStatusBars = darkIcons
-                    isAppearanceLightNavigationBars = Pal.light
+                    isAppearanceLightNavigationBars = Pal.light || story != null
                 }
             }
         }
@@ -1434,7 +1434,7 @@ internal fun saveLabel(hasTitle: Boolean, missing: List<String>, covered: Double
     !hasTitle -> "Choose a movie"
     missing.size > 1 -> "${missing.size} details missing"
     missing.size == 1 -> "Add ${missing[0].lowercase(Locale.US)} to save"
-    covered != null && covered > 0 -> "Save, ${money(covered)} covered"
+    covered != null && covered > 0 -> "Save · ${money(covered)} covered"
     else -> "Save"
 }
 

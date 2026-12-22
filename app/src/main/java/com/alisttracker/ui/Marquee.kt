@@ -285,7 +285,7 @@ internal fun PaperField(label: String, value: String, modifier: Modifier = Modif
 internal fun PaperNumber(label: String, value: String, modifier: Modifier = Modifier, error: Boolean = false, onChange: (String) -> Unit) {
     BasicTextField(
         value, onChange, modifier.heightIn(min = 56.dp), singleLine = true,
-        textStyle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = PaperInk),
+        textStyle = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = PaperInk),
         cursorBrush = SolidColor(PaperInk),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         decorationBox = { field ->
