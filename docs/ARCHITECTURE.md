@@ -19,6 +19,8 @@ app/src/main/java/com/alisttracker/
 │   └── Xlsx.kt            Styled Excel export
 └── ui/
     ├── Theme.kt           The four looks and every shared color (Bg, Surface1, Ink, Gold, ...)
+    ├── Marquee.kt         The marquee look: Up next, the week strip, torn tickets, the bottom bar, savings by month
+    ├── Story.kt           Rewind's year as a full-screen story
     ├── Screens.kt         App shell, Log, Stats overview, Lists and the movie form
     ├── Stats.kt           Numbers behind the Stats pages
     ├── Insights.kt, MoreStats.kt, Concessions.kt, Charts.kt, MultiPerDay.kt, FormatFilter.kt
