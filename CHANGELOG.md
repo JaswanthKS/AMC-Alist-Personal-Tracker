@@ -2,9 +2,17 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
-## [1.5.1] - Unreleased
+## [1.6.0] - Unreleased
 
 ### Fixed
+- **Every movie you have seen is counted the same way everywhere.** Movies at other theaters were counted in Stats records and habits but not in Rewind, the year card, Movies per month or Watched more than once. They now count in all of them. A-List savings still count A-List tickets only.
+- **Average ticket includes the convenience fee**, like every other price in the app.
+- **Member since** is the month of your first membership payment, not of an earlier ticket you paid for yourself.
+- Percentages round to the nearest one instead of always down, so they add up.
+- Theaters and formats you have never used no longer show up as 0.
+- Year vs year: two long theater names no longer run into each other.
+- The poster picker and Watchlist follow your look instead of always being red, and the title printed on a poster no longer shows through the text of a Poster ticket.
+- Settings: Sign out is in one place, under Account and sync.
 - **The ticket popup follows your look.** Its buttons and the Classic and Paper tickets use your wallpaper or sky colors instead of always red and purple; without those, tickets are cinema red. The movie page no longer shows through behind the buttons, and the Share label is easier to read.
 
 ## [1.5.0] - Unreleased

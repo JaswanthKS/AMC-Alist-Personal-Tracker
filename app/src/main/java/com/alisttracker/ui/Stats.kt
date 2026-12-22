@@ -4,6 +4,9 @@ import com.alisttracker.data.Movie
 import com.alisttracker.data.SubPayment
 
 data class Stats(
+    /** Every movie seen, at any theater. */
+    val seen: Int,
+    /** AMC visits only. */
     val totalMovies: Int,
     val aListMovies: Int,
     val aListValue: Double,
@@ -33,12 +36,13 @@ fun computeStats(all: List<Movie>, subs: List<SubPayment>, theaters: List<String
     val oop = no.sumOf { it.total }
     val spent = subsPaid + oop
     val perMonth = sortedMapOf<Int, IntArray>()
-    amc.forEach {
+    all.forEach {
         val y = it.date.substring(0, 4).toInt()
         val m = it.date.substring(5, 7).toInt()
         perMonth.getOrPut(y) { IntArray(12) }[m - 1]++
     }
     return Stats(
+        seen = all.size,
         totalMovies = amc.size,
         aListMovies = yes.size,
         aListValue = aListValue,
@@ -49,13 +53,16 @@ fun computeStats(all: List<Movie>, subs: List<SubPayment>, theaters: List<String
         outOfPocket = oop,
         totalSpent = spent,
         valuePerDollar = if (spent > 0) aListValue / spent else 0.0,
-        byTheater = (theaters + amc.map { it.theater }).filter { it.isNotBlank() }.distinct().map { t -> t to amc.count { it.theater == t } }.sortedByDescending { it.second },
-        byFormat = (formats + amc.map { it.format }).filter { it.isNotBlank() }.distinct().map { f -> f to amc.count { it.format == f } }.sortedByDescending { it.second },
-        avgTicketByFormat = amc.groupBy { it.format }.map { (k, v) -> k to v.map { it.ticket }.average() }
+        byTheater = (theaters + amc.map { it.theater }).filter { it.isNotBlank() }.distinct().map { t -> t to amc.count { it.theater == t } }.filter { it.second > 0 }.sortedByDescending { it.second },
+        byFormat = (formats + amc.map { it.format }).filter { it.isNotBlank() }.distinct().map { f -> f to amc.count { it.format == f } }.filter { it.second > 0 }.sortedByDescending { it.second },
+        avgTicketByFormat = amc.groupBy { it.format }.map { (k, v) -> k to v.map { it.total }.average() }
             .sortedByDescending { it.second },
         perMonth = perMonth
     )
 }
+
+/** [n] of [total] as a whole percent, rounded to the nearest one (19 of 163 is 12%). */
+fun percent(n: Int, total: Int): Int = if (total <= 0) 0 else Math.round(n * 100.0 / total).toInt()
 
 /** One month's A-List numbers: value of free tickets vs what the membership cost that month. */
 data class MonthSummary(val visits: Int, val value: Double, val cost: Double, val movies: Int = visits) {
@@ -66,7 +73,7 @@ data class MonthSummary(val visits: Int, val value: Double, val cost: Double, va
 fun monthSummary(all: List<Movie>, subs: List<SubPayment>, year: Int, month: Int): MonthSummary {
     val prefix = String.format(java.util.Locale.US, "%04d-%02d", year, month)
     val yes = all.filter { it.amc && it.alist == "Yes" && it.date.startsWith(prefix) }
-    val every = all.count { it.amc && it.date.startsWith(prefix) }   // also vouchers and paid tickets
+    val every = all.count { it.date.startsWith(prefix) }   // also vouchers, paid tickets and other theaters
     return MonthSummary(yes.size, yes.sumOf { it.total }, subs.filter { it.year == year && it.month == month }.sumOf { it.amount }, every)
 }
 
@@ -165,6 +172,6 @@ fun memberSince(all: List<Movie>, subs: List<SubPayment>): String? {
     val fromSubs = subs.filter { it.amount > 0 }.minWithOrNull(compareBy<SubPayment>({ it.year }, { it.month }))
         ?.let { java.time.YearMonth.of(it.year, it.month.coerceIn(1, 12)) }
     val fromVisits = all.filter { it.amc }.minOfOrNull { it.date }?.let { runCatching { java.time.YearMonth.parse(it.take(7)) }.getOrNull() }
-    val ym = listOfNotNull(fromSubs, fromVisits).minOrNull() ?: return null
+    val ym = fromSubs ?: fromVisits ?: return null
     return ym.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US) + " " + ym.year
 }

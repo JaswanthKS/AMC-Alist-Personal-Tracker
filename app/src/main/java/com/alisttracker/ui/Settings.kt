@@ -412,15 +412,6 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                         SettingRows(rows) { page = it }
                         SetLabel("About")
                         SettingRows(listOf(SettingRow("Help and about", "Feedback, privacy · v$version", "help", Icons.Default.Info, CircleShape))) { page = it }
-                        Spacer(Modifier.height(4.dp))
-                        OutlinedButton(
-                            onClick = { confirmOut = true }, modifier = Modifier.fillMaxWidth().height(52.dp),
-                            border = BorderStroke(1.dp, T.outline)
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Logout, null, tint = T.primary)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Sign out", color = T.primary, fontWeight = FontWeight.Bold)
-                        }
                     }
                 }
                 Spacer(Modifier.height(24.dp))

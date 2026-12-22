@@ -73,7 +73,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
     }
     val prefix = if (month == 0) String.format(Locale.US, "%04d", year) else String.format(Locale.US, "%04d-%02d", year, month)
     val list = remember(movies, prefix) {
-        movies.filter { it.amc && it.date.startsWith(prefix) }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }))
+        movies.filter { it.date.startsWith(prefix) }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }))
     }
     // make sure runtimes are known for this month's movies (fetched once, then saved)
     LaunchedEffect(prefix, list.size) {
@@ -83,9 +83,9 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
     val yearMode = month == 0
     val monthName = if (yearMode) "$year" else Month.of(month).getDisplayName(TextStyle.FULL, Locale.US)
     val subFee = subs.filter { it.year == year && (yearMode || it.month == month) }.sumOf { it.amount }
-    val aListValue = list.filter { it.alist == "Yes" }.sumOf { it.total }
+    val aListValue = list.filter { it.amc && it.alist == "Yes" }.sumOf { it.total }
     val savings = aListValue - subFee
-    val outOfPocket = list.filter { it.alist == "No" }.sumOf { it.total }
+    val outOfPocket = list.filter { it.alist == "No" || !it.amc }.sumOf { it.total }
     val perMovie = if (list.isNotEmpty()) (subFee + outOfPocket) / list.size else 0.0
     val minutes = list.sumOf { runtimes[it.title] ?: 0 }
     val hours = String.format(Locale.US, "%.1f hr", minutes / 60.0)
@@ -95,7 +95,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
     val scope = rememberCoroutineScope()
     var lastMonth by remember { mutableIntStateOf(last.monthValue) }
     val yearList = remember(movies, year) {
-        movies.filter { it.amc && it.date.startsWith(String.format(Locale.US, "%04d", year)) }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }))
+        movies.filter { it.date.startsWith(String.format(Locale.US, "%04d", year)) }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }))
     }
     var showCard by remember { mutableStateOf(false) }
     if (showCard) YearCardDialog(year, yearList, Pal.yearCard.first().toArgb(), Pal.yearCard.last().toArgb()) { showCard = false }

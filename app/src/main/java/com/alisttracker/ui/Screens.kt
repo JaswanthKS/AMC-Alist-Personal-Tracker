@@ -759,7 +759,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         var openTopFormats by remember { mutableStateOf(false) }
         val streak = remember(movies) { bestWeekStreak(movies) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("Movies seen", s.totalMovies.toString(), Red, Modifier.weight(1f), Icons.Default.Theaters, CookieShape)
+            Tile("Movies seen", s.seen.toString(), Red, Modifier.weight(1f), Icons.Default.Theaters, CookieShape)
             Tile("Per \$1 spent", String.format(Locale.US, "$%.2f", s.valuePerDollar), Gold, Modifier.weight(1f), Icons.Default.AttachMoney, CloverShape)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -845,7 +845,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
 
         val other = movies.filter { !it.amc }
         if (other.isNotEmpty()) {
-            Section("Other theaters (not counted above)", Gold) {
+            Section("Other theaters (not in your A-List savings)", Gold) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile("Movies", other.size.toString(), Gold, Modifier.weight(1f))
                     Tile("Total spent", money(other.sumOf { it.total }), Orange, Modifier.weight(1f))
@@ -899,7 +899,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
                         Box(Modifier.weight(1f).height(26.dp).padding(1.5.dp).clip(RoundedCornerShape(5.dp)).background(color)
                             .then(if (c > 0) Modifier.clickable {
                                 visitsOf = (java.time.Month.of(mi + 1).getDisplayName(java.time.format.TextStyle.FULL, Locale.US) + " $y") to
-                                    amcVisits.filter { it.date.startsWith(prefix) }
+                                    movies.filter { it.date.startsWith(prefix) }
                             } else Modifier), contentAlignment = Alignment.Center) {
                             if (c > 0) Text("$c", fontSize = 10.sp, color = if (c * 2 > max) Color.Black else Color.White, fontWeight = FontWeight.Bold)
                         }

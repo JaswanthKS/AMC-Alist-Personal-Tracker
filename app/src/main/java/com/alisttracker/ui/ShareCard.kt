@@ -196,7 +196,7 @@ private fun drawPosterStyle(c: Canvas, m: Movie, poster: Bitmap?) {
     else c.drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W, H, withAlpha(accent, 0.7f), 0xFF14141F.toInt(), Shader.TileMode.CLAMP) })
 
     val fade = Paint().apply {
-        shader = LinearGradient(0f, H * 0.34f, 0f, H, intArrayOf(0x00000000, 0xB8000000.toInt(), 0xF5000000.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        shader = LinearGradient(0f, H * 0.34f, 0f, H, intArrayOf(0x00000000, 0xC0000000.toInt(), 0xF7000000.toInt(), 0xFF000000.toInt()), floatArrayOf(0f, 0.5f, 0.72f, 1f), Shader.TileMode.CLAMP)
     }
     c.drawRect(0f, H * 0.34f, W, H, fade)
     val topFade = Paint().apply { shader = LinearGradient(0f, 0f, 0f, 220f, 0x88000000.toInt(), 0x00000000, Shader.TileMode.CLAMP) }
