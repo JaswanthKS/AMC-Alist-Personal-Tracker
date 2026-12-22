@@ -46,4 +46,4 @@ Add one line to `Lists.kinds` in `data/Lists.kt`. The Lists tab, the movie form 
 
 ## Tests
 
-Unit tests live in `app/src/test` (`BillingTest`, `ListsTest`) and run with `./gradlew testDebugUnitTest`.
+Unit tests live in `app/src/test` (`BillingTest`, `EmailRulesTest`, `ListsTest`, `RemindersTest`, `TiesAndStreaksTest`, `WeekAndRewatchTest`) and run with `./gradlew testDebugUnitTest`.
