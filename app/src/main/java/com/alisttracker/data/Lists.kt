@@ -3,14 +3,12 @@ package com.alisttracker.data
 /**
  * The lists you can add to yourself (theaters, formats, languages, swag).
  *
- * Everything that adds to a list, tidies what was typed, shows a list or syncs it with the sheet goes through this file.
- * To add another list later:
- *   1. add one line to [Lists.kinds] below (the key must be the name of the field on a movie), and
- *   2. add one line to LISTS at the top of the sheet script (AList_Sheet_Sync.gs).
- * The Lists tab, the movie form, Stats and the sheet's Lists tab all pick it up from there.
+ * Everything that adds to a list, tidies what was typed or shows a list goes through this file.
+ * To add another list later, add one line to [Lists.kinds] below (the key must be the name of the field on a movie).
+ * The Lists tab, the movie form and Stats pick it up from there.
  */
 class ListKind(
-    val type: String,                    // key in the options table, and the name sent to the sheet
+    val type: String,                    // key in the options table
     val label: String,                   // heading on the Lists tab of the app
     val fallback: String,                // used when the field is left empty ("" = it may stay empty)
     val get: (Movie) -> String,
@@ -82,7 +80,7 @@ object Lists {
         return if (point < 0) t.take(6) else t.take(point).take(6) + "." + t.drop(point + 1).replace(".", "").take(2)
     }
 
-    /** "IMAX 3D" is the IMAX format with the 3D box ticked (the sheet stores it that way too). Returns the format and whether it was 3D. */
+    /** "IMAX 3D" is the IMAX format with the 3D box ticked. Returns the format and whether it was 3D. */
     fun splitFormat(value: String): Pair<String, Boolean> {
         val v = clean(value)
         return if (threeDEnd.containsMatchIn(v)) clean(v.replace(threeDEnd, "")) to true else v to false
@@ -101,7 +99,7 @@ object Lists {
         return (if (k?.multi == true) raw.flatMap { parts(type, it) } else raw).filter { it.isNotBlank() }.distinct()
     }
 
-    /** A movie as it should be saved: list fields tidied, matched to the existing spelling, and never left in a state the sheet can't keep. */
+    /** A movie as it should be saved: list fields tidied, matched to the existing spelling, with empty fields set to their fallback. */
     fun normalize(m: Movie, options: List<Option>, movies: List<Movie>): Movie {
         val (fmt, is3d) = splitFormat(m.format)
         var out = m.copy(format = fmt, threeD = m.threeD || is3d)
@@ -129,7 +127,7 @@ object Lists {
         return AddResult(v, "Added \"$v\"")
     }
 
-    /** What to send to the sheet's Lists tab: the app's list, minus names only ever used at non-AMC theaters (the sheet's lists are for the Movie Log). */
+    /** The app's list, minus names only ever used at non-AMC theaters. Left over from the old Google Sheet sync; only the tests use it now. */
     fun forSheet(type: String, options: List<Option>, movies: List<Movie>): List<String> {
         val k = kind(type) ?: return emptyList()
         return options.filter { it.type == type }.map { it.value }.filter { v ->
@@ -140,7 +138,7 @@ object Lists {
     fun seenKey(type: String, value: String) = type + "|" + value.trim().lowercase()
 
     /**
-     * Values the app should pick up from the sheet: not in the app's list yet and never seen before.
+     * Values found on logged movies that the app should add: not in its list yet and never seen before.
      * "Seen before" is what keeps something you removed in the app from coming straight back.
      */
     fun newFromSheet(type: String, incoming: List<String>, options: List<Option>, seen: Set<String>): List<String> {
