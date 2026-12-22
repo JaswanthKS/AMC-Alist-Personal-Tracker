@@ -39,7 +39,7 @@ fun PosterPickerDialog(m: Movie, current: String?, vm: MainVM, onDismiss: () -> 
             Spacer(Modifier.height(12.dp))
             val list = posters
             when {
-                list == null -> Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Red) }
+                list == null -> Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = T.primary) }
                 list.isEmpty() -> Text("No other posters found. Check your connection and try again.", color = Muted, fontSize = 14.sp)
                 else -> LazyVerticalGrid(
                     GridCells.Fixed(3), Modifier.weight(1f, fill = false).heightIn(max = 520.dp),
@@ -50,7 +50,7 @@ fun PosterPickerDialog(m: Movie, current: String?, vm: MainVM, onDismiss: () -> 
                         AsyncImage(
                             "https://image.tmdb.org/t/p/w342$path", null, contentScale = ContentScale.Crop,
                             modifier = Modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(Surface2)
-                                .border(if (on) 3.dp else 0.dp, if (on) Red else Color.Transparent, RoundedCornerShape(10.dp))
+                                .border(if (on) 3.dp else 0.dp, if (on) T.primary else Color.Transparent, RoundedCornerShape(10.dp))
                                 .clickable { vm.choosePoster(m.title, path); onDismiss() })
                     }
                 }

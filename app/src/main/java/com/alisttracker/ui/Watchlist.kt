@@ -70,7 +70,7 @@ fun WatchlistPane(items: List<WatchItem>, vm: MainVM, onLog: (WatchItem) -> Unit
                 onClick = { adding = true }, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Surface1, contentColor = Ink),
                 shape = RoundedCornerShape(16.dp)
-            ) { Icon(Icons.Default.Add, null, tint = Red); Spacer(Modifier.width(6.dp)); Text("Add a movie to watch") }
+            ) { Icon(Icons.Default.Add, null, tint = T.primary); Spacer(Modifier.width(6.dp)); Text("Add a movie to watch") }
         }
         item {
             Text(
@@ -113,7 +113,7 @@ fun WatchlistPane(items: List<WatchItem>, vm: MainVM, onLog: (WatchItem) -> Unit
                     Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = { onLog(w) }, shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = Red),
+                        colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
                     ) { Icon(Icons.Default.ConfirmationNumber, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Log visit", fontSize = 13.sp) }
                 }

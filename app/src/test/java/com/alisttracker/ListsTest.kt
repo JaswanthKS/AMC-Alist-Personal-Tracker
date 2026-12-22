@@ -120,6 +120,15 @@ class ListsTest {
         assertEquals(all, Lists.byUse(all, emptyList()))
     }
 
+    @Test fun listsTabCountsVisitsAndHidesOldPairs() {
+        val swag = listOf("Pin", "Poster + Pin", "Poster", "Tote + Mug").map { Option(OptType.SWAG, it) }
+        val log = listOf(mv(s = "Poster + Pin"), mv(s = "poster"), mv())
+        val lines = com.alisttracker.ui.listLines(OptType.SWAG, swag, log)
+        // the pair counts for both of its items; a pair whose halves aren't listed stays visible
+        assertEquals(listOf("Poster" to 2, "Pin" to 1, "Tote + Mug" to 0), lines.map { it.option.value to it.visits.size })
+        assertEquals(emptyList<Any>(), com.alisttracker.ui.listLines("nothing", swag, log))
+    }
+
     @Test fun everyListWorksTheSameWay() {
         assertEquals(Lists.kinds.size, Lists.kinds.map { it.type }.distinct().size)
         for (k in Lists.kinds) assertEquals("Zed", k.get(k.set(mv(), "Zed")))

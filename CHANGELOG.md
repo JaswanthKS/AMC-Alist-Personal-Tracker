@@ -2,6 +2,32 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
+## [1.6.0] - 2026-12-22
+
+### Changed
+- **A new look.** Tall poster lettering, one amber accent, and pages with far fewer boxes. Wallpaper colors and Skies still work, in Settings.
+- **The Log opens on what's next:** your next booked movie with its artwork and a countdown, then how many A-List movies you have left this week.
+- **Log a visit fills in a ticket.** Save sits at the bottom of the screen and says what is still missing.
+- **The movie page takes its color from the poster.** Change poster, refresh and delete are in one menu, and Share ticket has its own button.
+- **Stats opens with what A-List has saved you**, a bar for every month, and your formats in one bar. All five pages fit across the top.
+- **Lists shows how much you use each choice.** Tap a theater, format, language, swag item or ticket type to see its visits. Old pairs like "Poster + Pin" no longer show as an extra item when both are already in the list.
+- The bar at the bottom stays put while you scroll, with Log a visit in the middle of every page.
+
+### Added
+- **Rewind plays your year as a story**, one fact at a time. Tap the right side for the next page and the left to go back.
+
+### Fixed
+- **Every movie you have seen is counted the same way everywhere.** Movies at other theaters were counted in Stats records and habits but not in Rewind, the year card, Movies per month or Watched more than once. They now count in all of them. A-List savings still count A-List tickets only.
+- **Average ticket includes the convenience fee**, like every other price in the app.
+- **Member since** is the month of your first membership payment, not of an earlier ticket you paid for yourself.
+- Percentages round to the nearest one instead of always down, so they add up.
+- Theaters and formats you have never used no longer show up as 0.
+- Year vs year: two long theater names no longer run into each other.
+- The poster picker and Watchlist follow your look instead of always being red, and the title printed on a poster no longer shows through the text of a Poster ticket.
+- Restoring a backup is all or nothing: if it is interrupted, what was in the app stays.
+- Settings: Sign out is in one place, under Account and sync.
+- **The ticket popup follows your look.** Its buttons and the Classic and Paper tickets use your wallpaper or sky colors instead of always red and purple; without those, tickets are cinema red. The movie page no longer shows through behind the buttons, and the Share label is easier to read.
+
 ## [1.5.0] - Unreleased
 
 ### Added

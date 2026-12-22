@@ -15,6 +15,8 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
@@ -47,14 +49,15 @@ suspend fun loadPosterBitmap(ctx: Context, poster: String?): Bitmap? {
     return null
 }
 
-fun renderShareCard(m: Movie, poster: Bitmap?, style: ShareStyle, scale: Float = 1f): Bitmap {
+/** [ticket] is the look's ticket colour ([Pal.ticket]); Classic and Paper are drawn in it. */
+fun renderShareCard(m: Movie, poster: Bitmap?, style: ShareStyle, ticket: Color, scale: Float = 1f): Bitmap {
     val bmp = Bitmap.createBitmap((W * scale).toInt(), (H * scale).toInt(), Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     c.scale(scale, scale)
     when (style) {
-        ShareStyle.CLASSIC -> drawClassic(c, m, poster)
+        ShareStyle.CLASSIC -> drawClassic(c, m, poster, ticket)
         ShareStyle.POSTER -> drawPosterStyle(c, m, poster)
-        ShareStyle.PAPER -> drawPaper(c, m, poster)
+        ShareStyle.PAPER -> drawPaper(c, m, poster, ticket)
     }
     return bmp
 }
@@ -137,15 +140,14 @@ private fun drawPosterInto(c: Canvas, poster: Bitmap?, rect: RectF, radius: Floa
     c.restore()
 }
 
-// ---------- Classic: dark ticket with the format colour ----------
+// ---------- Classic: dark ticket in the look's colour ----------
 
-private fun drawClassic(c: Canvas, m: Movie, poster: Bitmap?) {
-    val accent = formatColorBase(m.format).toArgb()
+private fun drawClassic(c: Canvas, m: Movie, poster: Bitmap?, ticket: Color) {
     c.drawColor(0xFF0B0B12.toInt())
     val card = RectF(0f, 0f, W, H)
     val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = LinearGradient(card.left, card.top, card.right, card.bottom,
-            intArrayOf(withAlpha(accent, 0.55f), 0xFF241638.toInt(), 0xFF14141F.toInt()), null, Shader.TileMode.CLAMP)
+            intArrayOf(ticket.toArgb(), lerp(ticket, Color.Black, 0.45f).toArgb(), lerp(ticket, Color.Black, 0.75f).toArgb()), null, Shader.TileMode.CLAMP)
     }
     c.drawRect(card, bg)
 
@@ -194,7 +196,7 @@ private fun drawPosterStyle(c: Canvas, m: Movie, poster: Bitmap?) {
     else c.drawRect(0f, 0f, W, H, Paint().apply { shader = LinearGradient(0f, 0f, W, H, withAlpha(accent, 0.7f), 0xFF14141F.toInt(), Shader.TileMode.CLAMP) })
 
     val fade = Paint().apply {
-        shader = LinearGradient(0f, H * 0.34f, 0f, H, intArrayOf(0x00000000, 0xB8000000.toInt(), 0xF5000000.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        shader = LinearGradient(0f, H * 0.34f, 0f, H, intArrayOf(0x00000000, 0xC0000000.toInt(), 0xF7000000.toInt(), 0xFF000000.toInt()), floatArrayOf(0f, 0.5f, 0.72f, 1f), Shader.TileMode.CLAMP)
     }
     c.drawRect(0f, H * 0.34f, W, H, fade)
     val topFade = Paint().apply { shader = LinearGradient(0f, 0f, 0f, 220f, 0x88000000.toInt(), 0x00000000, Shader.TileMode.CLAMP) }
@@ -227,7 +229,7 @@ private fun drawPosterStyle(c: Canvas, m: Movie, poster: Bitmap?) {
 
 // ---------- Paper: a cream paper ticket with a perforated stub ----------
 
-private fun drawPaper(c: Canvas, m: Movie, poster: Bitmap?) {
+private fun drawPaper(c: Canvas, m: Movie, poster: Bitmap?, ticket: Color) {
     val ink = 0xFF2A2118.toInt()
     val faint = 0xFF8A7B60.toInt()
     val outer = 0xFF1B1620.toInt()
@@ -236,15 +238,15 @@ private fun drawPaper(c: Canvas, m: Movie, poster: Bitmap?) {
     val paperPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF4EAD5.toInt() }
     c.drawRect(paper, paperPaint)
 
-    // red header band, clipped to the paper's rounded top
+    // header band in the look's colour, clipped to the paper's rounded top
     c.save()
-        c.drawRect(paper.left, paper.top, paper.right, paper.top + 220f, Paint().apply { color = 0xFFC21F3A.toInt() })
+        c.drawRect(paper.left, paper.top, paper.right, paper.top + 220f, Paint().apply { color = ticket.toArgb() })
     c.restore()
     val serifBold = Typeface.create(Typeface.SERIF, Typeface.BOLD)
     val mono = Typeface.MONOSPACE
     val head = tp(64f, WHITE, face = serifBold); head.letterSpacing = 0.14f
     c.drawText("ADMIT ONE", 100f, 160f, head)
-    val tag = tp(34f, 0xFFFFD7DC.toInt(), face = serifBold); tag.textAlign = Paint.Align.RIGHT; tag.letterSpacing = 0.2f
+    val tag = tp(34f, 0xE6FFFFFF.toInt(), face = serifBold); tag.textAlign = Paint.Align.RIGHT; tag.letterSpacing = 0.2f
     c.drawText("A-LIST", W - 100f, 158f, tag)
 
     // poster on the left with a thin ink border

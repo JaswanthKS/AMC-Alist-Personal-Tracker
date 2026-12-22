@@ -39,26 +39,25 @@ internal fun rewatchIds(movies: List<Movie>): Set<Long> =
     movies.groupBy { normTitle(it.title) }.values.filter { it.size > 1 }.flatMapTo(HashSet<Long>()) { visits -> visits.map { it.id } }
 
 /**
- * Year + format picker with a movie count, plus the movies seen more than once.
+ * Year + format picker with a movie count (every theater), plus the movies seen more than once.
  * Year 0 = all time. Formats are kept exactly as logged (IMAX, IMAX 70mm and 70mm stay separate).
  */
 @Composable
 fun FormatYearSection(movies: List<Movie>, formatOptions: List<String>) {
-    val amc = remember(movies) { movies.filter { it.amc } }
     var year by rememberSaveable { mutableIntStateOf(0) }
     var format by rememberSaveable { mutableStateOf(ALL_FORMATS) }
     var showList by rememberSaveable { mutableStateOf(false) }
 
-    val years = remember(amc) { amc.mapNotNull { it.date.take(4).toIntOrNull() }.distinct().sortedDescending() }
-    val formats = remember(amc, formatOptions) {
-        (formatOptions + amc.map { it.format }).filter { it.isNotBlank() }.distinct()
+    val years = remember(movies) { movies.mapNotNull { it.date.take(4).toIntOrNull() }.distinct().sortedDescending() }
+    val formats = remember(movies, formatOptions) {
+        (formatOptions + movies.map { it.format }).filter { it.isNotBlank() }.distinct()
     }
-    val inYear = remember(amc, year) { if (year == 0) amc else amc.filter { it.date.startsWith("$year") } }
+    val inYear = remember(movies, year) { if (year == 0) movies else movies.filter { it.date.startsWith("$year") } }
     val matches = remember(inYear, format) {
         inYear.filter { it.matchesFormat(format) }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }))
     }
     val unique = remember(matches) { matches.map { normTitle(it.title) }.distinct().size }
-    val pct = if (inYear.isNotEmpty()) matches.size * 100 / inYear.size else 0
+    val pct = if (inYear.isNotEmpty()) percent(matches.size, inYear.size) else 0
     val yearLabel = if (year == 0) "all time" else "$year"
     val formatLabel = if (format == ALL_FORMATS) "movies" else "$format movies"
 

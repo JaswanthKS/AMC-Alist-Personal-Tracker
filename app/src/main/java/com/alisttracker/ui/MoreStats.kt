@@ -79,7 +79,7 @@ fun LanguageSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
             Text("No movies in $sel", color = Muted, fontSize = 13.sp)
         } else {
             val max = langs.first().second
-            langs.forEach { p -> BarRow("${p.first} · ${p.second * 100 / list.size}%", p.second, max, Teal) { langOpen = p.first } }
+            langs.forEach { p -> BarRow("${p.first} · ${percent(p.second, list.size)}%", p.second, max, Teal) { langOpen = p.first } }
             if (sel == 0 && years.size > 1) {
                 SubHead("By year")
                 years.forEach { y ->
@@ -146,11 +146,11 @@ fun HabitsSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
                 Modifier.clip(RoundedCornerShape(8.dp)).then(if (dayTies.size > 1) Modifier.clickable { openHabit = "day" } else Modifier),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(dayName(topDay) + " · ${byDay[topDay] * 100 / dayTotal}%", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text(dayName(topDay) + " · ${percent(byDay[topDay], dayTotal)}%", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 MoreLabel(dayTies.size - 1, Modifier.padding(start = 8.dp))
             }
             val weekend = byDay[4] + byDay[5] + byDay[6]
-            Text("Fri–Sun: ${weekend * 100 / dayTotal}% of visits · Mon–Thu: ${100 - weekend * 100 / dayTotal}%", color = Muted, fontSize = 12.sp)
+            Text("Fri–Sun: ${percent(weekend, dayTotal)}% of visits · Mon–Thu: ${100 - percent(weekend, dayTotal)}%", color = Muted, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             val dmax = byDay.maxOrNull() ?: 1
             for (i in 0 until 7) BarRow(dayName(i), byDay[i], dmax, Purple) {
@@ -164,7 +164,7 @@ fun HabitsSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
                     Modifier.clip(RoundedCornerShape(8.dp)).then(if (slotTies.size > 1) Modifier.clickable { openHabit = "slot" } else Modifier),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(SLOTS[topSlot] + " · ${bySlot[topSlot] * 100 / slotTotal}%", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
+                    Text(SLOTS[topSlot] + " · ${percent(bySlot[topSlot], slotTotal)}%", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.weight(1f, fill = false))
                     MoreLabel(slotTies.size - 1, Modifier.padding(start = 8.dp))
                 }
@@ -173,15 +173,15 @@ fun HabitsSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
                 for (i in 0 until 4) BarRow(SLOTS[i], bySlot[i], smax, Blue) {
                     habitVisits = SLOTS[i] to list.filter { m -> lt(m.showtime)?.let { slotOf(it) } == i }
                 }
-                if (slotTotal < dayTotal) Text("${dayTotal - slotTotal} visits have no showtime saved", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                if (slotTotal < dayTotal) Text("${plural(dayTotal - slotTotal, "visit")} ${if (dayTotal - slotTotal == 1) "has" else "have"} no showtime saved", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
     when (openHabit) {
         "day" -> if (dayTies.isNotEmpty()) TiePopup("Favorite day · ${plural(byDay[dayTies.first()], "visit")}",
-            dayTies.map { TieItem(dayName(it), "${byDay[it] * 100 / dayTotal.coerceAtLeast(1)}% of visits") }) { openHabit = null }
+            dayTies.map { TieItem(dayName(it), "${percent(byDay[it], dayTotal)}% of visits") }) { openHabit = null }
         "slot" -> if (slotTies.isNotEmpty()) TiePopup("Favorite showtime · ${plural(bySlot[slotTies.first()], "visit")}",
-            slotTies.map { TieItem(SLOTS[it], "${bySlot[it] * 100 / slotTotal.coerceAtLeast(1)}% of visits") }) { openHabit = null }
+            slotTies.map { TieItem(SLOTS[it], "${percent(bySlot[it], slotTotal)}% of visits") }) { openHabit = null }
     }
     habitVisits?.let { (title, l) -> VisitsPopup("$title · ${l.size}", l, onOpen) { habitVisits = null } }
 }
@@ -371,7 +371,7 @@ fun YearCompareSection(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM) 
 @Composable
 private fun FactCell(f: Fact, wins: Boolean, modifier: Modifier, onOpen: () -> Unit) {
     Column(
-        modifier.clip(RoundedCornerShape(8.dp)).then(if (f.more > 0) Modifier.clickable(onClick = onOpen) else Modifier),
+        modifier.padding(start = 10.dp).clip(RoundedCornerShape(8.dp)).then(if (f.more > 0) Modifier.clickable(onClick = onOpen) else Modifier),
         horizontalAlignment = Alignment.End
     ) {
         Text(f.text, color = if (wins) Green else Ink, fontWeight = if (wins) FontWeight.ExtraBold else FontWeight.Normal,

@@ -70,32 +70,38 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
         RatingAllDialog(m.title, r, timesSeen, onAll = { vm.setRatingForAll(m, r); askAll = null }, onDismiss = { askAll = null })
     }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(pageTop, Bg, Bg)))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        val pageScroll = rememberScrollState()
+        Column(Modifier.fillMaxSize().verticalScroll(pageScroll)) {
             // ---- hero: the backdrop (or poster) across the top, fading into the page, with the title on it ----
-            Box(Modifier.fillMaxWidth().height(320.dp)) {
+            Box(Modifier.fillMaxWidth().height(430.dp)) {
                 val heroImg = backdrop.takeIf { it.isNotBlank() }?.let { "${IMG}w780$it" } ?: poster?.let { "${IMG}w500$it" }
                 if (heroImg != null) {
-                    AsyncImage(heroImg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clickable { showPosters = true })
+                    AsyncImage(heroImg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().fadeToPage().clickable { showPosters = true })
                 } else {
-                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(accent.copy(alpha = 0.7f), tint, Bg))), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().fadeToPage().background(Brush.linearGradient(listOf(accent.copy(alpha = 0.7f), tint, Bg))), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Theaters, null, tint = accent, modifier = Modifier.size(48.dp))
                     }
                 }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.40f), 0.32f to Color.Transparent, 0.62f to pageTop.copy(alpha = 0.55f), 1f to pageTop)))
+                Box(Modifier.fillMaxWidth().height(130.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent))))
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
                 ) {
                     HeroButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
                     Spacer(Modifier.weight(1f))
-                    HeroButton(Icons.Default.Image, "Change poster") { showPosters = true }
-                    HeroButton(Icons.Default.ConfirmationNumber, "Ticket stub") { showStub = true }
-                    HeroButton(Icons.Default.Refresh, "Fetch details again") { tick++ }
-                    HeroButton(Icons.Default.Edit, "Edit visit", onEdit)
+                    Box {
+                        var menu by remember { mutableStateOf(false) }
+                        HeroButton(Icons.Default.MoreVert, "More") { menu = true }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Change poster") }, leadingIcon = { Icon(Icons.Default.Image, null) }, onClick = { menu = false; showPosters = true })
+                            DropdownMenuItem(text = { Text("Fetch details again") }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { menu = false; tick++ })
+                            DropdownMenuItem(text = { Text("Delete visit") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = { menu = false; confirmDelete = true })
+                        }
+                    }
                 }
                 Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 4.dp)) {
-                    Text(m.title, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 3)
+                    val size = titleSize(m.title)
+                    Text(m.title, fontFamily = Display, fontSize = size, lineHeight = size * 0.94f, fontWeight = FontWeight.Black, color = Ink, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     val year = info?.optString("release", "").orEmpty().take(4)
                     val runtime = info?.optInt("runtime", 0) ?: 0
                     val tmdb = info?.optDouble("rating", 0.0) ?: 0.0
@@ -110,7 +116,7 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                 }
             }
 
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 // tags
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Chip(m.format.ifBlank { "Standard" }, accent)
@@ -130,45 +136,34 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                     }
                 }
 
-                // when, where and the ticket, as one grouped list
-                val whenText = listOfNotNull(prettyDate(m.date) + ", " + m.date.take(4), m.showtime.ifBlank { null }?.let { prettyTime(it) }).joinToString(" · ")
-                val whereText = listOfNotNull(m.theater.ifBlank { null }, m.screen?.let { "Screen $it" }).joinToString(" · ")
-                val ticketText = "${money(m.ticket)} + ${money(m.fee)} fee · ${ticketLabel(m.alist)}"
-                val rows = listOfNotNull(
-                    Triple(Icons.Default.DateRange, "When", whenText),
-                    whereText.ifBlank { null }?.let { Triple(Icons.Default.Place, "Where", it) },
-                    Triple(Icons.Default.ConfirmationNumber, "Ticket", ticketText),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    rows.forEachIndexed { i, (icon, label, value) ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(segmentShape(i, rows.size)).background(Surface1).padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            ShapeIcon(icon, Surface2, T.primary, CircleShape, 40.dp)
-                            Spacer(Modifier.width(14.dp))
-                            Column {
-                                Text(label, fontSize = 12.sp, color = Muted)
-                                Text(value, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                // the ticket, in the poster's own colour
+                val fill = lerpColor(tint, Color.White, 0.5f)
+                val ink = lerpColor(tint, Color.Black, 0.82f)
+                TornTicket(fill, lerpColor(fill, ink, 0.45f), top = {
+                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp)) {
+                        val booked = isBooked(m)
+                        Text(if (booked) "Booked, ${daysAway(m.date)}" else if (rewatch) "Seen $timesSeen times" else "Seen ${daysAway(m.date)}",
+                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                        Row {
+                            Column(Modifier.weight(1f)) {
+                                Text(prettyDate(m.date), fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 36.sp, lineHeight = 38.sp, color = ink, maxLines = 1)
+                                Text(m.date.take(4), fontSize = 14.sp, color = ink)
                             }
+                            if (m.showtime.isNotBlank()) Text(prettyTime(m.showtime), fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 36.sp, lineHeight = 38.sp, color = ink, maxLines = 1)
                         }
                     }
-                }
-
-                // what A-List saved on this visit
-                if (m.alist == "Yes" && m.total > 0) {
-                    val ink = T.onTertiaryContainer
-                    HeroCard(fill = T.tertiaryContainer, padding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ShapeIcon(Icons.Default.Savings, ink, T.tertiaryContainer, CookieShape, 40.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text("Saved ${money(m.total)}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ink)
-                                Text(if (rewatch) "Seen $timesSeen times, covered by A-List" else "Covered by A-List", fontSize = 13.sp, color = ink.copy(alpha = 0.9f))
-                            }
+                }, bottom = {
+                    Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(m.theater.ifBlank { "No theater saved" }, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ink)
+                            Text(listOfNotNull(m.screen?.let { "Screen $it" }, m.format.ifBlank { "Standard" } + if (m.threeD) " 3D" else "").joinToString(", "), fontSize = 15.sp, color = ink)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(money(m.total), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ink)
+                            Text(if (m.amc && m.alist == "Yes") "saved with A-List" else ticketLabel(m.alist), fontSize = 15.sp, color = ink)
                         }
                     }
-                }
+                })
 
                 // notes
                 if (m.notes.isNotBlank()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Surface1).padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -201,19 +196,21 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                 if (cast != null && cast.length() > 0) {
                     Section("Cast", Blue) {
                         val people = (0 until cast.length()).map { cast.getJSONObject(it) }
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(people) { p ->
-                                Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(Modifier.size(72.dp).clip(CircleShape).background(Surface2), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.Person, null, tint = Muted)
+                                Column(Modifier.width(86.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(Modifier.size(78.dp).clip(CircleShape).background(Surface2), contentAlignment = Alignment.Center) {
+                                        Text(p.optString("name").split(" ").filter { it.isNotBlank() }.let { w -> listOfNotNull(w.firstOrNull(), w.drop(1).lastOrNull()) }.joinToString("") { it.take(1) },
+                                            fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = Muted)
                                         val photo = p.optString("photo", "")
                                         if (photo.isNotBlank() && photo != "null") {
                                             AsyncImage("${IMG}w185$photo", p.optString("name"), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                         }
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(p.optString("name"), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(p.optString("character"), color = Muted, fontSize = 11.sp, maxLines = 2)
+                                    val mid = androidx.compose.ui.text.style.TextAlign.Center
+                                    Text(p.optString("name"), color = Ink, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = mid)
+                                    Text(p.optString("character"), color = Muted, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, textAlign = mid)
                                 }
                             }
                         }
@@ -233,17 +230,20 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = onEdit, modifier = Modifier.weight(1f).height(52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = T.secondaryContainer, contentColor = T.onSecondaryContainer)
-                    ) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(6.dp)); Text("Edit", fontWeight = FontWeight.Bold) }
+                        onClick = onEdit, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = ink)
+                    ) { Text("Edit visit", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
                     OutlinedButton(
-                        onClick = { confirmDelete = true }, modifier = Modifier.weight(1f).height(52.dp),
+                        onClick = { showStub = true }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(20.dp),
                         border = BorderStroke(1.dp, T.outline)
-                    ) { Icon(Icons.Default.Delete, null, tint = T.primary); Spacer(Modifier.width(6.dp)); Text("Delete", color = T.primary, fontWeight = FontWeight.Bold) }
+                    ) { Text("Share ticket", fontSize = 16.sp, color = Ink, fontWeight = FontWeight.Bold) }
                 }
                 Spacer(Modifier.navigationBarsPadding().height(16.dp))
             }
         }
+        // the page scrolls under this strip, not under the clock and battery (white icons, so it stays dark)
+        if (pageScroll.value > 40) Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+            .background(if (Pal.light) Color.Black.copy(alpha = 0.6f) else pageTop))
     }
 
     if (showPosters) PosterPickerDialog(m, poster, vm, onDismiss = { showPosters = false })

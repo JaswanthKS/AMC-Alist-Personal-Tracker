@@ -63,7 +63,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: List<Color>, onOpen: (Movie) -> Unit) {
+fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: List<Color>, onStory: (Int) -> Unit = {}, onOpen: (Movie) -> Unit) {
     val runtimes by vm.runtimes.collectAsState()
     val last = remember { LocalDate.now() }
     var year by remember { mutableIntStateOf(last.year) }
@@ -73,7 +73,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
     }
     val prefix = if (month == 0) String.format(Locale.US, "%04d", year) else String.format(Locale.US, "%04d-%02d", year, month)
     val list = remember(movies, prefix) {
-        movies.filter { it.amc && it.date.startsWith(prefix) }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }))
+        movies.filter { it.date.startsWith(prefix) }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }))
     }
     // make sure runtimes are known for this month's movies (fetched once, then saved)
     LaunchedEffect(prefix, list.size) {
@@ -83,9 +83,9 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
     val yearMode = month == 0
     val monthName = if (yearMode) "$year" else Month.of(month).getDisplayName(TextStyle.FULL, Locale.US)
     val subFee = subs.filter { it.year == year && (yearMode || it.month == month) }.sumOf { it.amount }
-    val aListValue = list.filter { it.alist == "Yes" }.sumOf { it.total }
+    val aListValue = list.filter { it.amc && it.alist == "Yes" }.sumOf { it.total }
     val savings = aListValue - subFee
-    val outOfPocket = list.filter { it.alist == "No" }.sumOf { it.total }
+    val outOfPocket = list.filter { it.alist == "No" || !it.amc }.sumOf { it.total }
     val perMovie = if (list.isNotEmpty()) (subFee + outOfPocket) / list.size else 0.0
     val minutes = list.sumOf { runtimes[it.title] ?: 0 }
     val hours = String.format(Locale.US, "%.1f hr", minutes / 60.0)
@@ -95,7 +95,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
     val scope = rememberCoroutineScope()
     var lastMonth by remember { mutableIntStateOf(last.monthValue) }
     val yearList = remember(movies, year) {
-        movies.filter { it.amc && it.date.startsWith(String.format(Locale.US, "%04d", year)) }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }))
+        movies.filter { it.date.startsWith(String.format(Locale.US, "%04d", year)) }.sortedWith(compareBy<Movie>({ it.date }, { it.showtime }))
     }
     var showCard by remember { mutableStateOf(false) }
     if (showCard) YearCardDialog(year, yearList, Pal.yearCard.first().toArgb(), Pal.yearCard.last().toArgb()) { showCard = false }
@@ -181,7 +181,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
             val heroInk = T.onPrimaryContainer
             HeroCard(padding = PaddingValues(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 22.dp)) {
                 Text(if (yearMode) "Your year at the movies" else "Your month at the movies", color = heroInk.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text(monthName, color = heroInk, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp, lineHeight = 48.sp)
+                Text(monthName, color = heroInk, fontFamily = Display, fontSize = 68.sp, fontWeight = FontWeight.Black, lineHeight = 66.sp, maxLines = 1)
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("${list.size} movie${if (list.size == 1) "" else "s"}") }
@@ -210,11 +210,18 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
             }
         }
 
+        // the year as a full-screen story
+        if (yearList.isNotEmpty()) Button(
+            onClick = { onStory(year) }, shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).height(56.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary)
+        ) { Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(8.dp)); Text("Play your $year story", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+
         // share and the year card (left out of the shared picture)
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { shareRecap() }, modifier = Modifier.weight(1f).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary)
+                colors = ButtonDefaults.buttonColors(containerColor = T.secondaryContainer, contentColor = T.onSecondaryContainer)
             ) { Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Share recap", fontWeight = FontWeight.Bold) }
             Button(
                 onClick = { showCard = true }, enabled = yearList.isNotEmpty(), modifier = Modifier.weight(1f).height(48.dp),
@@ -240,7 +247,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RewindTile(Icons.Default.AutoAwesome, SunnyShape, imax.first, imax.second, "$plf of ${list.size}", "Premium formats", Modifier.weight(1f))
-                    RewindTile(Icons.Default.Place, SquircleShape, T.primaryContainer, T.onPrimaryContainer, "$theaters", "Theaters", Modifier.weight(1f))
+                    RewindTile(Icons.Default.Place, SquircleShape, T.secondaryContainer, T.onSecondaryContainer, "$theaters", "Theaters", Modifier.weight(1f))
                 }
 
                 // highlights
@@ -319,7 +326,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 )
 
                 // every poster of the month (or year); tap one to open it
-                Text("All ${list.size} movie${if (list.size == 1) "" else "s"}", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+                Text("All ${list.size} movie${if (list.size == 1) "" else "s"}", color = Ink, fontFamily = Display, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, top = 12.dp))
                 val perRow = if (yearMode) 5 else 4
                 list.chunked(perRow).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -340,7 +347,7 @@ private fun RewindTile(icon: ImageVector, shape: Shape, fill: Color, ink: Color,
         ShapeIcon(icon, fill, ink, shape, 40.dp)
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(value, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text(value, color = Ink, fontFamily = Display, fontSize = 27.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             Text(label, color = Muted, fontSize = 12.sp, maxLines = 1)
         }
     }

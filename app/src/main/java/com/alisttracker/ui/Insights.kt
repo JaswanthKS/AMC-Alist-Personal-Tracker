@@ -228,7 +228,7 @@ fun TheaterStatsSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
     val screenVisits: Map<Int, Int> = remember(list) { list.mapNotNull { it.screen }.filter { it > 0 }.groupingBy { it }.eachCount() }
     val namedScreens = screenCountFromName(sel)
     val totalScreens = maxOf(namedScreens ?: 0, screenVisits.keys.maxOrNull() ?: 0)
-    val avgTicket = list.map { it.ticket }.average()
+    val avgTicket = list.map { it.total }.average()
     val years = remember(list) { list.groupBy { it.date.take(4) }.map { it.key to it.value.size }.sortedBy { p -> p.first } }
 
     Section("Theater stats", Red) {

@@ -200,8 +200,8 @@ internal fun ChipChoice(
 @Composable
 private fun MoreChip(hidden: Int, onClick: () -> Unit) {
     Row(
-        Modifier.height(36.dp).clip(RoundedCornerShape(10.dp))
-            .border(1.dp, T.outline.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+        Modifier.height(44.dp).clip(RoundedCornerShape(14.dp))
+            .border(1.dp, T.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick).padding(start = 12.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
