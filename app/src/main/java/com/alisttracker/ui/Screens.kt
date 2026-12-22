@@ -631,7 +631,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         ) { Icon(Icons.Default.Share, "Share your A-List", tint = Muted, modifier = Modifier.size(20.dp)) }
     }
     EvenTabs(listOf("Overview", "Money", "Places", "Habits", "Films"), stab) { stab = it }
-    Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
 
         StatPage(0, stab) {
         SavedHero(s)
@@ -722,7 +722,8 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
 
         val other = movies.filter { !it.amc }
         if (other.isNotEmpty()) {
-            Section("Other theaters (not in your A-List savings)", Gold) {
+            Section("Other theaters", Gold) {
+                Text("Counted as movies seen, not in your A-List savings.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile("Movies", other.size.toString(), Gold, Modifier.weight(1f))
                     Tile("Total spent", money(other.sumOf { it.total }), Orange, Modifier.weight(1f))
@@ -738,7 +739,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
         StatPage(2, stab) {
         Section("Theaters", Red) {
             val max = s.byTheater.maxOfOrNull { it.second } ?: 1
-            s.byTheater.forEach { t -> BarRow(t.first.ifBlank { "—" }, t.second, max, Red) { visitsOf = t.first to amcVisits.filter { it.theater == t.first } } }
+            s.byTheater.forEach { t -> BarRow(t.first.ifBlank { "—" }, t.second, max, Gold) { visitsOf = t.first to amcVisits.filter { it.theater == t.first } } }
         }
         Section("Formats", Blue) {
             val max = s.byFormat.maxOfOrNull { it.second } ?: 1
@@ -807,13 +808,13 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
                 Text("No plan set up yet", color = Ink, fontWeight = FontWeight.Bold)
                 Text("Add your monthly price and the day AMC charges you, and a payment is added for you every month.", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(6.dp))
-                Button(onClick = { editPrice = true }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("Set up plan") }
+                Button(onClick = { editPrice = true }, colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary)) { Text("Set up plan") }
             } else {
                 Text("Currently paying ${money(now)} / month", color = Ink, fontWeight = FontWeight.Bold)
                 Text("Added automatically on the ${ordinal(billDay)} of each month. A new price only changes months not charged yet.", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { editPrice = true }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("Change price or day") }
+                    Button(onClick = { editPrice = true }, colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary)) { Text("Change price or day") }
                     OutlinedButton(onClick = { addSub = true }) { Text("Add / edit payment") }
                 }
             }
@@ -992,7 +993,7 @@ private fun OptionSection(
             Spacer(Modifier.width(8.dp))
             Button(
                 onClick = { add() },
-                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = if (Pal.light) Color.White else Color.Black)
+                colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary)
             ) { Text("Add") }
         }
         Spacer(Modifier.height(4.dp))
@@ -1282,12 +1283,12 @@ fun MovieEditor(initial: Movie?, existing: List<Movie>, options: List<Option>, s
                 Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
                     Row {
                         PaperField("Date", runCatching { prettyDate(date) }.getOrDefault(date), Modifier.weight(1.35f)) { focus.clearFocus(); showPicker = true }
-                        PaperField("Showtime", if (showtime.isBlank()) "Add time" else prettyTime(showtime), Modifier.weight(1f), error = triedSave && "Showtime" in missing) { focus.clearFocus(); showTimePicker = true }
+                        PaperField("Showtime", if (showtime.isBlank()) "Add time" else prettyTime(showtime), Modifier.weight(1f), error = triedSave && "Showtime" in missing, empty = showtime.isBlank()) { focus.clearFocus(); showTimePicker = true }
                     }
                     Row {
                         Box(Modifier.weight(1.35f)) {
                             var open by remember { mutableStateOf(false) }
-                            PaperField("Theater", theater.removePrefix("AMC ").ifBlank { "Choose" }, Modifier.fillMaxWidth(), error = triedSave && "Theater" in missing) { focus.clearFocus(); open = true }
+                            PaperField("Theater", theater.removePrefix("AMC ").ifBlank { "Choose" }, Modifier.fillMaxWidth(), error = triedSave && "Theater" in missing, empty = theater.isBlank()) { focus.clearFocus(); open = true }
                             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                                 theaters.forEach { t -> DropdownMenuItem(text = { Text(t) }, onClick = { theater = t; newTheater = false; open = false }) }
                                 DropdownMenuItem(text = { Text("+ New theater") }, onClick = { newTheater = true; theater = ""; open = false })

@@ -247,7 +247,7 @@ fun RewindScreen(movies: List<Movie>, subs: List<SubPayment>, vm: MainVM, grad: 
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RewindTile(Icons.Default.AutoAwesome, SunnyShape, imax.first, imax.second, "$plf of ${list.size}", "Premium formats", Modifier.weight(1f))
-                    RewindTile(Icons.Default.Place, SquircleShape, T.primaryContainer, T.onPrimaryContainer, "$theaters", "Theaters", Modifier.weight(1f))
+                    RewindTile(Icons.Default.Place, SquircleShape, T.secondaryContainer, T.onSecondaryContainer, "$theaters", "Theaters", Modifier.weight(1f))
                 }
 
                 // highlights

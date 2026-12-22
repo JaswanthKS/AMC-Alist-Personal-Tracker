@@ -76,14 +76,13 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
             Box(Modifier.fillMaxWidth().height(430.dp)) {
                 val heroImg = backdrop.takeIf { it.isNotBlank() }?.let { "${IMG}w780$it" } ?: poster?.let { "${IMG}w500$it" }
                 if (heroImg != null) {
-                    AsyncImage(heroImg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clickable { showPosters = true })
+                    AsyncImage(heroImg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().fadeToPage().clickable { showPosters = true })
                 } else {
-                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(accent.copy(alpha = 0.7f), tint, Bg))), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().fadeToPage().background(Brush.linearGradient(listOf(accent.copy(alpha = 0.7f), tint, Bg))), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Theaters, null, tint = accent, modifier = Modifier.size(48.dp))
                     }
                 }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.40f), 0.32f to Color.Transparent, 0.62f to pageTop.copy(alpha = 0.55f), 1f to pageTop)))
+                Box(Modifier.fillMaxWidth().height(130.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent))))
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
@@ -145,13 +144,12 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                         val booked = isBooked(m)
                         Text(if (booked) "Booked, ${daysAway(m.date)}" else if (rewatch) "Seen $timesSeen times" else "Seen ${daysAway(m.date)}",
                             fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
-                        Row(verticalAlignment = Alignment.Bottom) {
+                        Row {
                             Column(Modifier.weight(1f)) {
                                 Text(prettyDate(m.date), fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 36.sp, lineHeight = 38.sp, color = ink, maxLines = 1)
                                 Text(m.date.take(4), fontSize = 14.sp, color = ink)
                             }
-                            if (m.showtime.isNotBlank()) Text(prettyTime(m.showtime), fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 36.sp, lineHeight = 38.sp, color = ink, maxLines = 1,
-                                modifier = Modifier.padding(bottom = 18.dp))
+                            if (m.showtime.isNotBlank()) Text(prettyTime(m.showtime), fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 36.sp, lineHeight = 38.sp, color = ink, maxLines = 1)
                         }
                     }
                 }, bottom = {
@@ -198,10 +196,10 @@ fun MovieDetailScreen(m: Movie, vm: MainVM, onBack: () -> Unit, onEdit: () -> Un
                 if (cast != null && cast.length() > 0) {
                     Section("Cast", Blue) {
                         val people = (0 until cast.length()).map { cast.getJSONObject(it) }
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(people) { p ->
-                                Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(Modifier.size(84.dp).clip(CircleShape).background(Surface2), contentAlignment = Alignment.Center) {
+                                Column(Modifier.width(86.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(Modifier.size(78.dp).clip(CircleShape).background(Surface2), contentAlignment = Alignment.Center) {
                                         Text(p.optString("name").split(" ").filter { it.isNotBlank() }.let { w -> listOfNotNull(w.firstOrNull(), w.drop(1).lastOrNull()) }.joinToString("") { it.take(1) },
                                             fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = Muted)
                                         val photo = p.optString("photo", "")

@@ -18,21 +18,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +78,16 @@ internal fun titleSize(title: String): TextUnit = when {
 internal fun upNext(movies: List<Movie>, now: LocalDateTime = LocalDateTime.now()): Movie? =
     movies.filter { isBooked(it, now) }.minWithOrNull(compareBy<Movie>({ it.date }, { it.showtime }, { it.id }))
 
+/** Fades artwork out towards its bottom edge, so whatever page is behind it (a sky, a tint, black) shows through with no seam. */
+internal fun Modifier.fadeToPage(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    drawRect(Brush.verticalGradient(0f to Color.Black, 0.36f to Color.Black, 0.66f to Color.Black.copy(alpha = 0.18f), 0.92f to Color.Transparent), blendMode = BlendMode.DstIn)
+}
+
+/** A text size that follows the system font setting only up to [cap], for labels in a fixed-width bar. */
+@Composable
+internal fun cappedSp(size: Int, cap: Float = 1.1f): TextUnit = with(LocalDensity.current) { (size * minOf(fontScale, cap)).dp.toSp() }
+
 /** "today", "tomorrow", "in 9 days", "2 days ago". */
 internal fun daysAway(date: String, today: LocalDate = LocalDate.now()): String {
     val day = runCatching { LocalDate.parse(date) }.getOrNull() ?: return ""
@@ -98,10 +113,10 @@ internal fun UpNextHero(m: Movie, vm: MainVM, top: @Composable RowScope.() -> Un
         backdrop = vm.loadInfo(m)?.let { runCatching { JSONObject(it).optString("backdrop", "") }.getOrNull() }.orEmpty()
     }
     val art = backdrop.takeIf { it.isNotBlank() && it != "null" } ?: m.posterPath.takeIf { it.isNotBlank() && it != "-" }
-    Box(Modifier.fillMaxWidth().height(400.dp).background(T.containerHigh).clickable(onClick = onClick)) {
-        if (art != null) AsyncImage("https://image.tmdb.org/t/p/w780$art", null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Color.Black.copy(alpha = 0.55f), 0.28f to Color.Transparent, 0.42f to Bg.copy(alpha = 0.15f), 0.68f to Bg.copy(alpha = 0.86f), 1f to Bg)))
+    Box(Modifier.fillMaxWidth().height(400.dp).clickable(onClick = onClick)) {
+        if (art != null) AsyncImage("https://image.tmdb.org/t/p/w780$art", null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().fadeToPage())
+        // the count and the clock are white, so the top is always darkened
+        Box(Modifier.fillMaxWidth().height(130.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) { top() }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             Text(if (booked) "Up next, ${daysAway(m.date)}" else "Last seen ${daysAway(m.date)}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = T.primary)
@@ -135,17 +150,17 @@ internal fun WeekStrip(movies: List<Movie>, subs: List<SubPayment>) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(leftLine(week), fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 30.sp, lineHeight = 32.sp, color = ink)
-            Text(weekLine(week), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ink)
+            Text(weekLine(week.copy(booked = 0)).replace(" · resets Fri", ", resets Friday"), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ink)
             if (ms.cost > 0) {
                 val month = today.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.US)
-                Text(if (ms.paidOff) "$month paid for itself, +${money(ms.net)}" else "${money(ms.cost - ms.value)} to cover $month",
+                Text(if (ms.paidOff) "$month paid for itself, +\u2060${money(ms.net)}" else "${money(ms.cost - ms.value)} to cover $month",
                     fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ink)
             }
         }
         Spacer(Modifier.width(10.dp))
         // a stub for each ticket: solid once watched, lighter while booked, dashed while free
         Row(
-            Modifier.semantics { contentDescription = "${week.used} of ${Billing.WEEKLY_LIMIT} movies used" },
+            Modifier.semantics { contentDescription = "${week.used} of ${Billing.WEEKLY_LIMIT} movies used, ${week.booked} of them booked" },
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             repeat(Billing.WEEKLY_LIMIT) { i ->
@@ -256,10 +271,10 @@ private val PaperError = Color(0xFFB3261E)
 
 /** One detail printed on the ticket; tap it to change it. */
 @Composable
-internal fun PaperField(label: String, value: String, modifier: Modifier = Modifier, error: Boolean = false, onClick: () -> Unit) {
+internal fun PaperField(label: String, value: String, modifier: Modifier = Modifier, error: Boolean = false, empty: Boolean = false, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(label, fontSize = 13.sp, color = if (error) PaperError else PaperMuted)
-        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (error) PaperError else PaperInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (error) PaperError else if (empty) PaperMuted else PaperInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -294,7 +309,7 @@ internal fun BoxScope.MarqueeNav(tab: Int, tabs: List<Pair<String, ImageVector>>
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
         ) {
             Icon(tabs[i].second, null, tint = color, modifier = Modifier.size(24.dp))
-            Text(tabs[i].first, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = color, maxLines = 1)
+            Text(tabs[i].first, fontSize = cappedSp(13), fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = color, maxLines = 1)
         }
     }
     Row(
@@ -324,7 +339,7 @@ internal fun EvenTabs(options: List<String>, selected: Int, onSelect: (Int) -> U
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) }),
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) T.onSecondaryContainer else Muted, maxLines = 1)
+                Text(label, fontSize = cappedSp(13), fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) T.onSecondaryContainer else Muted, maxLines = 1)
             }
         }
     }
@@ -375,10 +390,12 @@ internal fun SavedByMonth(movies: List<Movie>, subs: List<SubPayment>) {
                 Column(
                     Modifier.weight(1f).fillMaxHeight().selectable(selected = on, role = Role.Button, onClick = { picked = i })
                         .semantics { contentDescription = "${name(i)}, ${signed(m.net)}" },
-                    verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(Modifier.fillMaxWidth().height((140 * kotlin.math.abs(m.net) / max).toFloat().coerceAtLeast(5f).dp).clip(RoundedCornerShape(6.dp))
-                        .background(if (m.net < 0) Red else if (on) T.primary else T.outlineVariant))
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        Box(Modifier.fillMaxWidth().fillMaxHeight((kotlin.math.abs(m.net) / max).toFloat().coerceIn(0.04f, 1f)).clip(RoundedCornerShape(6.dp))
+                            .background(if (m.net < 0) Red else if (on) T.primary else T.outlineVariant))
+                    }
                     Text(name(i).take(1), fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) T.primary else Muted, modifier = Modifier.padding(top = 6.dp))
                 }
             }

@@ -44,7 +44,7 @@ fun SpendingCharts(movies: List<Movie>, subs: List<SubPayment>) {
     // ---- last 12 months: value vs membership ----
     val now = YearMonth.now()
     val last12 = (11 downTo 0).map { now.minusMonths(it.toLong()) }
-    Section("Value vs membership · last 12 months", Green) {
+    Section("Value vs membership", Green) {
         val vals = last12.map { valueByMonth[it] ?: 0.0 }
         val costs = last12.map { costByMonth[it] ?: 0.0 }
         val max = (vals + costs).maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
