@@ -21,7 +21,8 @@ app/src/main/java/com/alisttracker/
     ├── Theme.kt           The four looks and every shared color (Bg, Surface1, Ink, Gold, ...)
     ├── Marquee.kt         The marquee look: Up next, the week strip, torn tickets, the bottom bar, savings by month
     ├── Story.kt           Rewind's year as a full-screen story
-    ├── Screens.kt         App shell, Log, Stats overview, Lists and the movie form
+    ├── ListsScreen.kt     Lists: theaters, formats, languages, swag and ticket types, with their visits
+    ├── Screens.kt         App shell, Log, Stats overview and the movie form
     ├── Stats.kt           Numbers behind the Stats pages
     ├── Insights.kt, MoreStats.kt, Concessions.kt, Charts.kt, MultiPerDay.kt, FormatFilter.kt
     ├── Ties.kt            Ties in stats ("+N more" and the popup) and the visits popup behind bars and tiles

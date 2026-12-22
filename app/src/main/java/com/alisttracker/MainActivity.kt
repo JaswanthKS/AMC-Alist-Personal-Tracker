@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.alisttracker.data.Xlsx
 import com.alisttracker.data.*
 import com.alisttracker.ui.AppRoot
@@ -490,8 +491,11 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         } }
         val ss = root.getJSONArray("subs").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { SubPayment(it.getInt("year"), it.getInt("month"), it.getDouble("amount")) } }
         val os = root.getJSONArray("options").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Option(it.getString("type"), it.getString("value"), it.optInt("sortOrder")) } }
-        dao.deleteAllMovies(); dao.deleteAllSubs(); dao.deleteAllOptions()
-        dao.upsertAll(ms); dao.upsertSubs(ss); dao.addOptions(os)
+        // all or nothing: if anything goes wrong half way, what was in the app stays
+        AppDb.get(getApplication()).withTransaction {
+            dao.deleteAllMovies(); dao.deleteAllSubs(); dao.deleteAllOptions()
+            dao.upsertAll(ms); dao.upsertSubs(ss); dao.addOptions(os)
+        }
         ms.size
     }
 

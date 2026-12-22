@@ -226,7 +226,7 @@ private fun AppContent(vm: MainVM) {
                     // the movie page opens over Stats, so back returns to the same stats page and spot
                     1 -> DashboardScreen(movies, subs, options, vm, scrollToTop = statsTap) { detailId = it.id }
                     2 -> RewindScreen(movies, subs, vm, Pal.rewind, onStory = { story = it }) { detailId = it.id }
-                    else -> ListsScreen(movies, subs, options, vm) { showSettings = true }
+                    else -> ListsScreen(movies, options, vm) { detailId = it.id }
                 }
             }
             MarqueeNav(tab, tabs, onTab = {
@@ -919,95 +919,6 @@ fun BarRow(label: String, count: Int, max: Int, color: Color, onClick: (() -> Un
         Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(Surface2)) {
             Box(Modifier.fillMaxWidth(count.toFloat() / max.coerceAtLeast(1)).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(color))
         }
-    }
-}
-
-@Composable
-fun ListsScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<Option>, vm: MainVM, onSettings: () -> Unit) {
-    var pendingDelete by remember { mutableStateOf<Option?>(null) }
-    var page by rememberSaveable { mutableIntStateOf(0) }
-    val kinds = Lists.kinds
-    val accents = listOf(Red, Blue, Teal, Gold, Purple, Orange, Green)
-    val scroll = rememberScrollState()
-    LaunchedEffect(page) { scroll.scrollTo(0) }
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
-            PageTitle("Lists")
-            Text("What shows up in the movie form and on Stats.", fontSize = 14.sp, color = Muted)
-        }
-        // one list at a time, with how many items each has
-        PillTabs(kinds.map { k -> "${k.label.substringBefore(" /")} · ${options.count { it.type == k.type }}" } + "A-List types", page, { page = it })
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            val k = kinds.getOrNull(page)
-            if (k != null) {
-                OptionSection(k.label, accents[page % accents.size], k.type, options, { v -> movies.count { m -> Lists.uses(k.type, k.get(m), v) } }, { vm.addOption(k.type, it) }) { pendingDelete = it }
-            } else {
-                Section("A-List types", Green) {
-                    listOf("Yes", "No", "Gift Card", "Voucher").forEach {
-                        Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(10.dp).clip(CircleShape).background(aListColor(it)))
-                            Spacer(Modifier.width(8.dp))
-                            Text(it, color = Ink)
-                        }
-                    }
-                    Text("Fixed, because the savings math depends on them.", fontSize = 12.sp, color = Muted)
-                }
-            }
-            Spacer(Modifier.height(110.dp))
-        }
-    }
-    pendingDelete?.let { o ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Remove \"${o.value}\"?") },
-            text = { Text("It disappears from the dropdowns. Movies already logged with it keep their value.") },
-            confirmButton = { TextButton(onClick = { vm.deleteOption(o); pendingDelete = null }) { Text("Remove", color = Red) } },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
-        )
-    }
-}
-
-@Composable
-private fun OptionSection(
-    title: String, accent: Color, type: String, options: List<Option>,
-    usage: (String) -> Int, onAdd: (String) -> Unit, onDelete: (Option) -> Unit
-) {
-    val items = remember(options, type) { options.filter { it.type == type } }
-    var text by remember { mutableStateOf("") }
-    val ctx = LocalContext.current
-    fun add() {
-        // same check for every list: tidy the name, refuse blanks and repeats (upper/lower case ignored)
-        val r = Lists.checkNew(type, text, options)
-        android.widget.Toast.makeText(ctx, r.message, android.widget.Toast.LENGTH_SHORT).show()
-        val v = r.value
-        if (v != null) { onAdd(v); text = "" }
-    }
-    Section(title, accent) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                text, { text = it.take(Lists.MAX_LEN) }, singleLine = true,
-                placeholder = { Text("Add new…", color = Muted) },
-                keyboardOptions = NameKeyboard,
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { add() }),
-                modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = { add() },
-                colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary)
-            ) { Text("Add") }
-        }
-        Spacer(Modifier.height(4.dp))
-        val sorted = items.sortedByDescending { usage(it.value) }
-        sorted.forEachIndexed { i, o ->
-            val n = usage(o.value)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(o.value, color = Ink, modifier = Modifier.weight(1f))
-                Text(if (n == 0) "not used yet" else "$n used", fontSize = 12.sp, color = Muted)
-                IconButton(onClick = { onDelete(o) }) { Icon(Icons.Default.Close, "Remove", tint = Muted) }
-            }
-            if (i < sorted.lastIndex) HorizontalDivider(color = Hair)
-        }
-        if (items.isEmpty()) Text("Nothing here yet. Add the first one above.", fontSize = 13.sp, color = Muted)
     }
 }
 

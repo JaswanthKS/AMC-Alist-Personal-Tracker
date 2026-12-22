@@ -10,6 +10,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Log a visit fills in a ticket.** Save sits at the bottom of the screen and says what is still missing.
 - **The movie page takes its color from the poster.** Change poster, refresh and delete are in one menu, and Share ticket has its own button.
 - **Stats opens with what A-List has saved you**, a bar for every month, and your formats in one bar. All five pages fit across the top.
+- **Lists shows how much you use each choice.** Tap a theater, format, language, swag item or ticket type to see its visits. Old pairs like "Poster + Pin" no longer show as an extra item when both are already in the list.
 - The bar at the bottom stays put while you scroll, with Log a visit in the middle of every page.
 
 ### Added
@@ -23,6 +24,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Theaters and formats you have never used no longer show up as 0.
 - Year vs year: two long theater names no longer run into each other.
 - The poster picker and Watchlist follow your look instead of always being red, and the title printed on a poster no longer shows through the text of a Poster ticket.
+- Restoring a backup is all or nothing: if it is interrupted, what was in the app stays.
 - Settings: Sign out is in one place, under Account and sync.
 - **The ticket popup follows your look.** Its buttons and the Classic and Paper tickets use your wallpaper or sky colors instead of always red and purple; without those, tickets are cinema red. The movie page no longer shows through behind the buttons, and the Share label is easier to read.
 
