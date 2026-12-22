@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
+## [1.5.1] - Unreleased
+
+### Fixed
+- **The ticket popup follows your look.** Its buttons and the Classic and Paper tickets use your wallpaper or sky colors instead of always red and purple; without those, tickets are cinema red. The movie page no longer shows through behind the buttons, and the Share label is easier to read.
+
 ## [1.5.0] - Unreleased
 
 ### Added

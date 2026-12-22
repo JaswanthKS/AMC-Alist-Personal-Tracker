@@ -4,9 +4,10 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
@@ -17,9 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
@@ -39,40 +38,43 @@ fun StubDialog(m: Movie, poster: String?, onDismiss: () -> Unit) {
     var posterReady by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val ticket = Pal.ticket
 
     LaunchedEffect(poster) {
         posterBmp = withContext(Dispatchers.IO) { runCatching { loadPosterBitmap(ctx, poster) }.getOrNull() }
         posterReady = true
     }
-    LaunchedEffect(style, posterReady, m) {
-        if (posterReady) preview = withContext(Dispatchers.Default) { runCatching { renderShareCard(m, posterBmp, style, 1f) }.getOrNull() }
+    LaunchedEffect(style, posterReady, m, ticket) {
+        if (posterReady) preview = withContext(Dispatchers.Default) { runCatching { renderShareCard(m, posterBmp, style, ticket, 1f) }.getOrNull() }
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // a solid card, so the movie page never shows between the ticket and its buttons
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(28.dp)).background(T.containerHigh)
+                .verticalScroll(rememberScrollState()).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Box(Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(16.dp)).background(Surface1), contentAlignment = Alignment.Center) {
                 val p = preview
                 if (p != null) Image(p.asImageBitmap(), "Ticket card preview", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                else CircularProgressIndicator(color = Red)
+                else CircularProgressIndicator(color = T.primary)
             }
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShareStyle.values().forEach { s ->
-                    val on = s == style
-                    Text(s.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) androidx.compose.ui.graphics.Color.White else Muted,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Red else Surface2).clickable { style = s }.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
-            }
+            ConnectedButtonGroup(
+                ShareStyle.entries.map { it.label }, ShareStyle.entries.indexOf(style), onSelect = { style = ShareStyle.entries[it] }
+            )
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
+                    modifier = Modifier.weight(1f).height(48.dp),
                     enabled = posterReady && !busy,
                     onClick = {
                         scope.launch {
                             busy = true
                             val file = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    val big = renderShareCard(m, posterBmp, style, 2f)
+                                    val big = renderShareCard(m, posterBmp, style, ticket, 2f)
                                     val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
                                     File(dir, "stub_${m.id}_${style.name.lowercase()}.png").also { f ->
                                         f.outputStream().use { big.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -90,9 +92,9 @@ fun StubDialog(m: Movie, poster: String?, onDismiss: () -> Unit) {
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Red)
+                    colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary)
                 ) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(8.dp)); Text(if (busy) "Preparing…" else "Share") }
-                OutlinedButton(onClick = onDismiss) { Text("Close", color = Ink) }
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(48.dp)) { Text("Close", color = Ink) }
             }
         }
     }

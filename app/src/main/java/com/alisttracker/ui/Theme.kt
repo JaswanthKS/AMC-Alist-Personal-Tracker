@@ -193,6 +193,16 @@ object Pal {
         Mode.Light -> listOf(Color(0xFF8C1D18), Color(0xFF2B0B0A))
     }
 
+    /**
+     * The colour of a shared ticket: the wallpaper's or the sky's accent, deep enough for white text on it.
+     * Without either it is the app's cinema red.
+     */
+    val ticket: Color get() = when {
+        mode != Mode.Sky && !usingWallpaper -> Color(0xFFC21F3A)
+        tones.primary.luminance() > 0.12f -> lerp(tones.primary, Color.Black, 0.5f)
+        else -> tones.primary
+    }
+
     /** A look's page colours, for the previews in Settings (without wallpaper colours). */
     fun backgroundOf(m: Mode): List<Color> = when (m) {
         Mode.Dark -> listOf(CinemaDark.surface, CinemaDark.surface)
