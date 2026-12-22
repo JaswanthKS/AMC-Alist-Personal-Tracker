@@ -27,14 +27,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -79,9 +78,12 @@ internal fun upNext(movies: List<Movie>, now: LocalDateTime = LocalDateTime.now(
     movies.filter { isBooked(it, now) }.minWithOrNull(compareBy<Movie>({ it.date }, { it.showtime }, { it.id }))
 
 /** Fades artwork out towards its bottom edge, so whatever page is behind it (a sky, a tint, black) shows through with no seam. */
-internal fun Modifier.fadeToPage(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+internal fun Modifier.fadeToPage(): Modifier = drawWithContent {
+    // the artwork gets a layer of its own, so the fade can only remove the artwork and never the page behind it
+    drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
     drawContent()
     drawRect(Brush.verticalGradient(0f to Color.Black, 0.36f to Color.Black, 0.66f to Color.Black.copy(alpha = 0.18f), 0.92f to Color.Transparent), blendMode = BlendMode.DstIn)
+    drawContext.canvas.restore()
 }
 
 /** A text size that follows the system font setting only up to [cap], for labels in a fixed-width bar. */
