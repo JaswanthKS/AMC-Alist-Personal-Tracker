@@ -2,7 +2,7 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
-## [1.6.0] - Unreleased
+## [1.6.0] - 2026-12-22
 
 ### Changed
 - **A new look.** Tall poster lettering, one amber accent, and pages with far fewer boxes. Wallpaper colors and Skies still work, in Settings.
