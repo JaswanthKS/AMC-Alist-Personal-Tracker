@@ -70,7 +70,7 @@ fun ConcessionsEditor(bought: Boolean, onBought: (Boolean) -> Unit, rows: Mutabl
             listOf(true to "Yes", false to "No").forEach { (v, label) ->
                 val on = bought == v
                 Text(
-                    label, color = if (on) Color.Black else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    label, color = if (on) onAccent else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Orange else Surface2)
                         .clickable { onBought(v); if (v && rows.isEmpty()) rows.add(ConcRow()) }.padding(horizontal = 22.dp, vertical = 8.dp)
                 )
@@ -124,7 +124,7 @@ fun ConcessionsSection(movies: List<Movie>, onOpen: (Movie) -> Unit = {}) {
             (listOf(0) + years).forEach { y ->
                 val on = y == sel
                 Text(
-                    if (y == 0) "All time" else "$y", color = if (on) Color.Black else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    if (y == 0) "All time" else "$y", color = if (on) onAccent else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Orange else Surface2)
                         .clickable { year = y; showAll = false }.padding(horizontal = 16.dp, vertical = 9.dp)
                 )

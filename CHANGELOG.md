@@ -9,6 +9,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Paste an announcement** such as "Jan 4 10AM ET" and the date and time fill in, in your own time zone.
 - **A second time for standard screens**, for movies whose IMAX and Dolby tickets go on sale first.
 
+### Changed
+- **Two looks: Light and Black.** Dark and the Skies are gone. If you used one of the bright skies you are on Light now, and everyone else on Black, which is true black for OLED screens. Wallpaper colors work with both.
+
+### Fixed
+- **Light is easier to read.** Green, blue, teal, orange and red text and the format names are deeper, chosen year chips have white text, and the tick on a switch shows.
+- Settings no longer runs under the phone's navigation buttons.
+
 ## [1.6.0] - 2026-12-22
 
 ### Changed

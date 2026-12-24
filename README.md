@@ -69,7 +69,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 
 ## Looks
 
-Choose **Dark**, **Black**, **Light** or **Sky** in Settings → Theme. Sky offers ten skies, from Sunrise to the Edge of light, shared with the sibling app Budget Tracker.
+Choose **Light** or **Black** in Settings → Look. Black is a true-black page for OLED screens. Both can take their colors from your wallpaper on Android 12 and later.
 
 <!--
 ## Screenshots

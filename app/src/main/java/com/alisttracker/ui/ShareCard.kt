@@ -92,7 +92,7 @@ private class Pill(val text: String, val color: Int)
 private fun pillsFor(m: Movie): List<Pill> = buildList {
     add(Pill(m.format.ifBlank { "Standard" }, formatColorBase(m.format).toArgb()))
     if (m.threeD) add(Pill("3D", Color3D.toArgb()))
-    if (m.language.isNotBlank() && m.language != "English") add(Pill(m.language, Orange.toArgb()))
+    if (m.language.isNotBlank() && m.language != "English") add(Pill(m.language, BrightOrange.toArgb()))
 }
 
 private const val PILL_PAD_X = 26f

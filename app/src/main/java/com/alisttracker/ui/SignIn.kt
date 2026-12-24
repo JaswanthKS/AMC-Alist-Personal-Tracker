@@ -56,6 +56,8 @@ const val PRIVACY_URL = "https://apps.spacecuriosity.com/a-list-tracker/privacy/
 private enum class Step { Start, SignIn, Create, Forgot }
 
 private val White80 = Color.White.copy(alpha = 0.8f)
+/** The blue behind the sign-in page, the same in both looks. */
+private val SignInBlue = listOf(Color(0xFF1E78C2), Color(0xFF0B2F52), Color(0xFF081426))
 private val ErrorPink = Color(0xFFFFB4AB)
 
 
@@ -66,10 +68,10 @@ fun SignInScreen() {
     var step by rememberSaveable { mutableStateOf(Step.Start) }
     var email by rememberSaveable { mutableStateOf("") }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Red, onPrimary = Color.White, background = Color(0xFF0B0B12), onBackground = Color.White,
+    MaterialTheme(colorScheme = darkColorScheme(primary = BrightRed, onPrimary = Color.White, background = Color(0xFF0B0B12), onBackground = Color.White,
         surface = Color(0xFF14141F), onSurface = Color.White, onSurfaceVariant = Color.White.copy(alpha = 0.75f), outline = Color.White.copy(alpha = 0.4f),
         error = ErrorPink)) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(GradientPresets[0].colors)).safeDrawingPadding()) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(SignInBlue)).safeDrawingPadding()) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -93,7 +95,7 @@ fun SignInScreen() {
 
 @Composable
 private fun Badge(icon: ImageVector) {
-    Box(Modifier.size(88.dp).clip(RoundedCornerShape(24.dp)).background(Red), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(88.dp).clip(RoundedCornerShape(24.dp)).background(BrightRed), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(46.dp))
     }
 }

@@ -47,7 +47,7 @@ fun MultiMovieDaysSection(movies: List<Movie>) {
             counts.forEach { n ->
                 val on = n == sel
                 Text(
-                    "$n movies", color = if (on) Color.Black else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    "$n movies", color = if (on) onAccent else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Orange else Surface2)
                         .clickable { picked = n; showAll = false }.padding(horizontal = 16.dp, vertical = 9.dp)
                 )

@@ -80,7 +80,6 @@ internal val Display = FontFamily(
     androidx.compose.ui.text.font.Font(com.alisttracker.R.font.big_shoulders_extrabold, FontWeight.ExtraBold),
     androidx.compose.ui.text.font.Font(com.alisttracker.R.font.big_shoulders_black, FontWeight.Black),
 )
-internal val Red = Color(0xFFFF3B4E)
 internal val Color3D = Color(0xFFE879F9)
 
 internal val money = { v: Double -> String.format(Locale.US, "$%,.2f", v) }
@@ -95,7 +94,7 @@ internal fun ordinal(n: Int): String = n.toString() + when {
 }
 
 /** Format tag colour; a little deeper on light looks so it stays readable on white. */
-internal fun formatColor(f: String): Color = formatColorBase(f).let { if (Pal.light) androidx.compose.ui.graphics.lerp(it, Color.Black, 0.30f) else it }
+internal fun formatColor(f: String): Color = formatColorBase(f).let { if (Pal.light) androidx.compose.ui.graphics.lerp(it, Color.Black, 0.36f) else it }
 
 /** The plain colour, for images that are always drawn on a dark card (share cards). */
 internal fun formatColorBase(f: String): Color = when {
@@ -179,7 +178,6 @@ private fun AppContent(vm: MainVM) {
         val appCtx = LocalContext.current
         val scope = rememberCoroutineScope()
         val prefs = remember { appCtx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
-        val grad = Pal.gradient
         // keep the "How was …?" prompts in step with the log: visits logged ahead get one, edits move it (see Reminders)
         val runtimes by vm.runtimes.collectAsState()
         LaunchedEffect(movies, runtimes) {
@@ -221,13 +219,13 @@ private fun AppContent(vm: MainVM) {
                     }
                 },
                 // the Log draws behind the status bar and keeps clear of it by itself
-                modifier = Modifier.fillMaxSize().appBackdrop().then(if (tab == 0) Modifier else Modifier.statusBarsPadding())
+                modifier = Modifier.fillMaxSize().background(Bg).then(if (tab == 0) Modifier else Modifier.statusBarsPadding())
             ) {
                 when (tab) {
                     0 -> LogScreen("Movie Log", movies, watchlist, vm, onLogWatch = { logging = it }, onTicketAlert = { ticketFor = it }, scrollToTop = logTap, onSettings = { showSettings = true }, state = logState, onAdd = { adding = true }) { detailId = it.id }
                     // the movie page opens over Stats, so back returns to the same stats page and spot
                     1 -> DashboardScreen(movies, subs, options, vm, scrollToTop = statsTap) { detailId = it.id }
-                    2 -> RewindScreen(movies, subs, vm, Pal.rewind, onStory = { story = it }) { detailId = it.id }
+                    2 -> RewindScreen(movies, subs, vm, listOf(Bg, Bg), onStory = { story = it }) { detailId = it.id }
                     else -> ListsScreen(movies, options, vm) { detailId = it.id }
                 }
             }
@@ -548,7 +546,7 @@ private fun FilterButton(count: Int, onClick: () -> Unit) {
 
 /** Tonal tag colours for an accent: a soft fill and a label that reads on it. */
 internal fun tagColors(accent: Color): Pair<Color, Color> =
-    if (Pal.light) accent.copy(alpha = 0.16f) to lerp(accent, Color.Black, 0.35f)
+    if (Pal.light) accent.copy(alpha = 0.16f) to lerp(accent, Color.Black, 0.38f)
     else accent.copy(alpha = 0.24f) to lerp(accent, Color.White, 0.45f)
 
 /** A tonal tag; with [onClick] it can be tapped (the Log uses that to filter by the tag). */
@@ -789,7 +787,7 @@ fun DashboardScreen(movies: List<Movie>, subs: List<SubPayment>, options: List<O
                                 visitsOf = (java.time.Month.of(mi + 1).getDisplayName(java.time.format.TextStyle.FULL, Locale.US) + " $y") to
                                     movies.filter { it.date.startsWith(prefix) }
                             } else Modifier), contentAlignment = Alignment.Center) {
-                            if (c > 0) Text("$c", fontSize = 10.sp, color = if (c * 2 > max) (if (Pal.light) Color.White else Color.Black) else Ink, fontWeight = FontWeight.Bold)
+                            if (c > 0) Text("$c", fontSize = 10.sp, color = if (c * 2 > max) onAccent else Ink, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1363,9 +1361,15 @@ internal fun saveLabel(hasTitle: Boolean, missing: List<String>, covered: Double
 private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onChange(!on) }, verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = T.primary, checkedThumbColor = T.onPrimary, checkedIconColor = T.primary),
-            thumbContent = if (on) { { Icon(Icons.Default.Check, null, modifier = Modifier.size(SwitchDefaults.IconSize)) } } else null)
+        AppSwitch(on, onChange)
     }
+}
+
+/** Every switch in the app: the look's accent, with a tick that shows on the thumb when it is on. */
+@Composable
+internal fun AppSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = T.primary, checkedThumbColor = T.onPrimary, checkedIconColor = T.primary),
+        thumbContent = if (on) { { Icon(Icons.Default.Check, null, modifier = Modifier.size(SwitchDefaults.IconSize)) } } else null)
 }
 
 /** Free-text field with a dropdown of existing options, so new values can be typed in. */

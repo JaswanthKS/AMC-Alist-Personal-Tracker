@@ -60,7 +60,7 @@ The default must match what `canon()` gives a missing value (`""`, `0`, `false` 
 ## UI
 
 - Use the colors in `ui/Theme.kt` (`Ink`, `Muted`, `Surface1`, `Gold`), not hard-coded black or white text.
-- Check changes against Dark, Black, Light, and both a light and a dark Sky.
+- There are two looks, Light and Black (true black). Check changes on both, with wallpaper colors on and off.
 
 ## Dependencies
 

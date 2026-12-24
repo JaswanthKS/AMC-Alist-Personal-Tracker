@@ -46,7 +46,7 @@ private fun YearChips(years: List<Int>, sel: Int, accent: Color, onPick: (Int) -
         (listOf(0) + years).forEach { y ->
             val on = y == sel
             Text(
-                if (y == 0) "All time" else "$y", color = if (on) Color.Black else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                if (y == 0) "All time" else "$y", color = if (on) onAccent else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) accent else Surface2)
                     .clickable { onPick(y) }.padding(horizontal = 16.dp, vertical = 9.dp)
             )
