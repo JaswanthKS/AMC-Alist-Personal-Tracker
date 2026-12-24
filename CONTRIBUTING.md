@@ -21,13 +21,13 @@ The same two commands run in CI on every pull request.
 
 - Branch from `main` using a short prefix: `feature/`, `fix/`, `docs/` or `chore/`.
 - Keep a pull request to one change. Describe what changed and how you tested it.
-- Commit messages: a short imperative first line (`Add Sky theme picker`), then a blank line and a few details if needed.
-- For UI changes, add screenshots, ideally on a light and a dark theme.
+- Commit messages: a short imperative first line (`Add ticket alerts`), then a blank line and a few details if needed.
+- For UI changes, add screenshots, ideally on both Light and Black.
 
 ## Code style
 
 - Kotlin with Jetpack Compose and Material 3. Follow the surrounding code and `.editorconfig`.
-- Colors come from `ui/Theme.kt` (`Bg`, `Surface1`, `Ink`, `Muted`, `Gold` and so on) so every screen works on all four looks. Please do not hard-code `Color.White` for text.
+- Colors come from `ui/Theme.kt` (`Bg`, `Surface1`, `Ink`, `Muted`, `Gold` and so on) so every screen works on both looks. Please do not hard-code `Color.White` for text.
 - Lists the user can extend (theaters, formats, languages, swag) are defined once in `data/Lists.kt`.
 
 ## Reporting problems

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Theaters
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,8 +46,9 @@ private fun releaseLine(date: String): Pair<String, Color> {
 }
 
 /** Movies the user wants to see. Shown under the "Watchlist" chip in Movie Log. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WatchlistPane(items: List<WatchItem>, vm: MainVM, onLog: (WatchItem) -> Unit) {
+fun WatchlistPane(items: List<WatchItem>, vm: MainVM, onLog: (WatchItem) -> Unit, onTicketAlert: (WatchItem) -> Unit) {
     var adding by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<WatchItem?>(null) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -54,11 +56,11 @@ fun WatchlistPane(items: List<WatchItem>, vm: MainVM, onLog: (WatchItem) -> Unit
     var askedOnce by remember { mutableStateOf(false) }
     val askNotif = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
         notifOn = com.alisttracker.ReleaseReminders.canNotify(ctx)
-        if (notifOn) vm.checkReleases()
+        if (notifOn) { vm.checkReleases(); vm.checkTickets() }
     }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
         val now = com.alisttracker.ReleaseReminders.canNotify(ctx)
-        if (now && !notifOn) vm.checkReleases()
+        if (now && !notifOn) { vm.checkReleases(); vm.checkTickets() }
         notifOn = now
     }
     LazyColumn(
@@ -109,13 +111,22 @@ fun WatchlistPane(items: List<WatchItem>, vm: MainVM, onLog: (WatchItem) -> Unit
                     }
                     Spacer(Modifier.height(2.dp))
                     Text(line, fontSize = 13.sp, color = color, fontWeight = FontWeight.SemiBold)
+                    com.alisttracker.TicketReminders.line(w, java.time.Instant.now(), java.time.ZoneId.systemDefault())?.let { (text, ahead) ->
+                        Text(text, fontSize = 13.sp, color = if (ahead) Gold else Green, fontWeight = FontWeight.SemiBold)
+                    }
                     Spacer(Modifier.weight(1f))
                     Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = { onLog(w) }, shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
-                    ) { Icon(Icons.Default.ConfirmationNumber, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Log visit", fontSize = 13.sp) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { onLog(w) }, shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = T.primary, contentColor = T.onPrimary),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+                        ) { Icon(Icons.Default.ConfirmationNumber, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Log visit", fontSize = 13.sp) }
+                        OutlinedButton(
+                            onClick = { onTicketAlert(w) }, shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) { Icon(Icons.Default.Notifications, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(if (w.saleAt > 0) "Edit alert" else "Ticket alert", fontSize = 13.sp) }
+                    }
                 }
             }
         }

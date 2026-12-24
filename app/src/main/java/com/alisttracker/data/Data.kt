@@ -37,7 +37,9 @@ data class WatchItem(
     val title: String,
     val releaseDate: String = "",
     val posterPath: String = "",
-    val addedAt: Long = 0L
+    val addedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val saleAt: Long = 0L,   // when tickets go on sale, epoch millis (0 = no reminder); see TicketReminders
+    @ColumnInfo(defaultValue = "0") val saleAt2: Long = 0L   // when standard tickets go on sale, if later than saleAt (premium screens)
 )
 
 @Entity(tableName = "movie_info")
@@ -120,6 +122,9 @@ interface AppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addWatch(w: WatchItem)
 
+    @Query("UPDATE watchlist SET saleAt = :first, saleAt2 = :second WHERE tmdbId = :id")
+    suspend fun setSale(id: Int, first: Long, second: Long)
+
     @Delete
     suspend fun deleteWatch(w: WatchItem)
 
@@ -184,7 +189,7 @@ interface AppDao {
     suspend fun deleteOption(o: Option)
 }
 
-@Database(entities = [Movie::class, SubPayment::class, Option::class, MovieInfo::class, WatchItem::class], version = 11, exportSchema = false)
+@Database(entities = [Movie::class, SubPayment::class, Option::class, MovieInfo::class, WatchItem::class], version = 12, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): AppDao
 
@@ -192,7 +197,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(ctx: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "alist.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .build().also { inst = it }
         }
     }
@@ -213,6 +218,14 @@ val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
 val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `movie_info` (`title` TEXT NOT NULL, `json` TEXT NOT NULL, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`title`))")
+    }
+}
+
+/** Ticket alerts: when a watchlist movie's tickets go on sale. */
+val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `watchlist` ADD COLUMN `saleAt` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `watchlist` ADD COLUMN `saleAt2` INTEGER NOT NULL DEFAULT 0")
     }
 }
 

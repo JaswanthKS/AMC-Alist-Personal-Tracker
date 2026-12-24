@@ -231,11 +231,12 @@ class CloudSync(
         }
     }
 
-    private val watch = object : Coll("alist_watch", "tmdbId:L,title:S,releaseDate:S,posterPath:S,addedAt:L") {
+    private val watch = object : Coll("alist_watch", "tmdbId:L,title:S,releaseDate:S,posterPath:S,addedAt:L,saleAt:L,saleAt2:L") {
         override suspend fun local() = dao.allWatch().associate { it.tmdbId.toString() to mapOf<String, Any?>("tmdbId" to it.tmdbId.toLong(), "title" to it.title,
-            "releaseDate" to it.releaseDate, "posterPath" to it.posterPath, "addedAt" to it.addedAt) }
+            "releaseDate" to it.releaseDate, "posterPath" to it.posterPath, "addedAt" to it.addedAt, "saleAt" to it.saleAt, "saleAt2" to it.saleAt2) }
         override suspend fun write(id: String, f: Map<String, Any?>) =
-            dao.addWatch(WatchItem((f["tmdbId"] as Long).toInt(), f["title"] as String, f["releaseDate"] as String, f["posterPath"] as String, f["addedAt"] as Long))
+            dao.addWatch(WatchItem((f["tmdbId"] as Long).toInt(), f["title"] as String, f["releaseDate"] as String, f["posterPath"] as String, f["addedAt"] as Long,
+                saleAt = f["saleAt"] as Long, saleAt2 = f["saleAt2"] as Long))
         override suspend fun remove(id: String) = dao.deleteWatchAt(id.toInt())
     }
 

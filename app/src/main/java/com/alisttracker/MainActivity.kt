@@ -71,6 +71,10 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     }
     fun removeWatch(w: com.alisttracker.data.WatchItem) = viewModelScope.launch { dao.deleteWatch(w) }
 
+    /** When this movie's tickets go on sale, and standard tickets if those come later (epoch millis, 0 = none). */
+    fun setSale(w: com.alisttracker.data.WatchItem, first: Long, second: Long) = viewModelScope.launch { dao.setSale(w.tmdbId, first, second) }
+    fun checkTickets() = viewModelScope.launch { runCatching { TicketReminders.check(getApplication()) } }
+
     val options = dao.options().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The signed-in person (null = signed out). The app shows the sign-in screen until this is set. */
@@ -99,6 +103,8 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     init {
         ReleaseReminders.schedule(app)
         Reminders.scheduleStreak(app)
+        // ticket alerts follow the watchlist, whichever way it changed: here, from another phone, or at sign-out
+        viewModelScope.launch { dao.watchlist().collect { runCatching { TicketReminders.check(app) } } }
         viewModelScope.launch {
             var wasSignedIn = false
             Auth.user.collect { u ->

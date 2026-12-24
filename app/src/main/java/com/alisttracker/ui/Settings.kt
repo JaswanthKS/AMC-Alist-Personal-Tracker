@@ -10,14 +10,12 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -38,24 +36,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-class GradientPreset(val name: String, val colors: List<Color>)
-
-/** Background gradients the user can pick in Settings (top → bottom). */
-val GradientPresets = listOf(
-    GradientPreset("Ocean Blue", listOf(Color(0xFF1E78C2), Color(0xFF0B2F52), Color(0xFF081426))),
-    GradientPreset("Violet Night", listOf(Color(0xFF7B3FD6), Color(0xFF2D1759), Color(0xFF110A24))),
-    GradientPreset("Teal Lagoon", listOf(Color(0xFF14A39A), Color(0xFF0B4A52), Color(0xFF07191F))),
-    GradientPreset("Crimson Cinema", listOf(Color(0xFFD62F45), Color(0xFF5A1426), Color(0xFF1C0910))),
-    GradientPreset("Emerald", listOf(Color(0xFF1FA463), Color(0xFF0D4A33), Color(0xFF07201A))),
-    GradientPreset("Sunset", listOf(Color(0xFFF2784B), Color(0xFF8E2F5A), Color(0xFF2A1238))),
-    GradientPreset("Midnight", listOf(Color(0xFF2B2F4A), Color(0xFF14172A), Color(0xFF0B0B12))),
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,12 +90,12 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
     val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val version = com.alisttracker.BuildConfig.VERSION_NAME
 
-    Box(Modifier.fillMaxSize().appBackdrop()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(Bg)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { if (page == "main") onBack() else page = "main" }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Ink) }
                 Text(when (page) {
-                    "account" -> "Account"; "colors" -> "Theme"; "data" -> "Data and backup"
+                    "account" -> "Account"; "data" -> "Data and backup"
                     "movies" -> "Movie data"; "help" -> "Help and about"; "reminders" -> "Reminders"; else -> "Settings" },
                     fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             }
@@ -151,56 +135,6 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                                     working = false
                                 }
                             }) { Text("Change password") }
-                        }
-                    }
-                    "colors" -> {
-                        val ctx = LocalContext.current
-                        if (Pal.wallpaperAvailable) SetCard {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                ShapeIcon(Icons.Default.Palette, T.secondaryContainer, T.onSecondaryContainer, CookieShape, 40.dp)
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text("Wallpaper colors", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                                    Text(
-                                        if (Pal.mode == Mode.Sky) "Not used with Sky, which keeps its own colors."
-                                        else "Take the colors from your phone's wallpaper (Material You).",
-                                        fontSize = 13.sp, color = Muted)
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Switch(
-                                    Pal.wallpaper, { Pal.setWallpaper(ctx, it) }, enabled = Pal.mode != Mode.Sky,
-                                    thumbContent = if (Pal.wallpaper) { { Icon(Icons.Default.Check, null, modifier = Modifier.size(SwitchDefaults.IconSize)) } } else null
-                                )
-                            }
-                        }
-                        SetCard {
-                            Text("Choose how the app looks. Movie pages always take their colors from the poster.", fontSize = 13.sp, color = Muted)
-                            Spacer(Modifier.height(8.dp))
-                            listOf(Mode.Dark, Mode.Black, Mode.Light, Mode.Sky).chunked(2).forEach { pair ->
-                                Row(Modifier.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    pair.forEach { m -> ModeCard(m, Pal.mode == m, Modifier.weight(1f)) { Pal.setMode(ctx, m) } }
-                                }
-                            }
-                        }
-                        if (Pal.mode == Mode.Sky) SetCard {
-                            SetTitle("Sky")
-                            Text("The same skies as in Budget Tracker. Pick the one behind every tab.", fontSize = 13.sp, color = Muted)
-                            Spacer(Modifier.height(8.dp))
-                            Sky.entries.forEach { k ->
-                                val chosen = k == Pal.sky
-                                val onSky = if (k.dark) Color.White else Color(0xFF0F1B3D)
-                                Row(
-                                    Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
-                                        .border(BorderStroke(if (chosen) 2.dp else 0.dp, onSky), RoundedCornerShape(14.dp))
-                                        .background(Brush.horizontalGradient(k.stops))
-                                        .clickable { Pal.setSky(ctx, k) }.padding(horizontal = 16.dp, vertical = 16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(k.label, color = onSky, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                                    if (chosen) Icon(Icons.Default.Check, null, tint = onSky)
-                                    else Text(k.altitude, color = onSky.copy(alpha = 0.8f), fontSize = 12.sp)
-                                }
-                            }
                         }
                     }
                     "data" -> {
@@ -278,7 +212,7 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                                         fontSize = 13.sp, color = Muted)
                                 }
                                 Spacer(Modifier.width(10.dp))
-                                Switch(rateOn, { on ->
+                                AppSwitch(rateOn, { on ->
                                     rateOn = on; com.alisttracker.Reminders.setRateOn(ctx, on)
                                     if (on && !notifOn) turnOnNotifications()
                                     if (on) com.alisttracker.Reminders.syncRatePrompts(ctx, vm.movies.value, vm.runtimes.value)
@@ -305,15 +239,15 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                                         fontSize = 13.sp, color = Muted)
                                 }
                                 Spacer(Modifier.width(10.dp))
-                                Switch(streakOn, { on ->
+                                AppSwitch(streakOn, { on ->
                                     streakOn = on; com.alisttracker.Reminders.setStreakOn(ctx, on)
                                     if (on && !notifOn) turnOnNotifications()
                                 })
                             }
                         }
                         SetCard {
-                            SetTitle("Watchlist releases")
-                            Text("Movies on your watchlist remind you the day before they open and on opening day.", fontSize = 13.sp, color = Muted)
+                            SetTitle("Watchlist")
+                            Text("Movies on your watchlist remind you the day before they open and on opening day. Tap Ticket alert on a movie to be reminded when its tickets go on sale.", fontSize = 13.sp, color = Muted)
                         }
                     }
                     else -> {
@@ -331,54 +265,22 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = ink)
                             }
                         }
-                        // ---- the look, right here: Dark / Black / Light / Sky, wallpaper colours and the skies ----
+                        // ---- the look: Light or Black, and wallpaper colours ----
                         SetLabel("Look")
-                        val modes = listOf(Mode.Dark, Mode.Black, Mode.Light, Mode.Sky)
+                        val modes = Mode.entries
                         ConnectedButtonGroup(modes.map { it.name }, modes.indexOf(Pal.mode), { Pal.setMode(ctx, modes[it]) }, fontSize = 13)
-                        val lookRows = (if (Pal.wallpaperAvailable) 1 else 0) + 1
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            if (Pal.wallpaperAvailable) Row(
-                                Modifier.fillMaxWidth().clip(segmentShape(0, lookRows)).background(Surface1)
-                                    .clickable(enabled = Pal.mode != Mode.Sky) { Pal.setWallpaper(ctx, !Pal.wallpaper) }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                ShapeIcon(Icons.Default.Palette, T.secondaryContainer, T.onSecondaryContainer, CookieShape, 40.dp)
-                                Column(Modifier.weight(1f)) {
-                                    Text("Wallpaper colors", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                                    Text(if (Pal.mode == Mode.Sky) "Not used with Sky" else "Match your phone's Material You colors", fontSize = 13.sp, color = Muted, maxLines = 1)
-                                }
-                                Switch(
-                                    Pal.wallpaper, { Pal.setWallpaper(ctx, it) }, enabled = Pal.mode != Mode.Sky,
-                                    thumbContent = if (Pal.wallpaper) { { Icon(Icons.Default.Check, null, modifier = Modifier.size(SwitchDefaults.IconSize)) } } else null
-                                )
+                        if (Pal.wallpaperAvailable) Row(
+                            Modifier.fillMaxWidth().clip(segmentShape(0, 1)).background(Surface1)
+                                .clickable { Pal.setWallpaper(ctx, !Pal.wallpaper) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            ShapeIcon(Icons.Default.Palette, T.secondaryContainer, T.onSecondaryContainer, CookieShape, 40.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text("Wallpaper colors", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                                Text("Match your phone's Material You", fontSize = 13.sp, color = Muted, maxLines = 1)
                             }
-                            Column(
-                                Modifier.fillMaxWidth().clip(segmentShape(lookRows - 1, lookRows)).background(Surface1)
-                                    .clickable { page = "colors" }.padding(horizontal = 16.dp, vertical = 12.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Skies", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                                        Text("Used when the look is Sky · ${Pal.sky.label}", fontSize = 13.sp, color = Muted, maxLines = 1)
-                                    }
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "All theme options", tint = Muted)
-                                }
-                                Spacer(Modifier.height(10.dp))
-                                // tap a sky to use it
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Sky.entries.forEach { k ->
-                                        val chosen = Pal.mode == Mode.Sky && k == Pal.sky
-                                        Box(
-                                            Modifier.size(24.dp)
-                                                .border(if (chosen) 2.dp else 0.dp, if (chosen) T.primary else Color.Transparent, CircleShape)
-                                                .padding(if (chosen) 3.dp else 0.dp).clip(CircleShape)
-                                                .background(Brush.verticalGradient(k.stops))
-                                                .clickable { Pal.setSky(ctx, k); Pal.setMode(ctx, Mode.Sky) }
-                                        )
-                                    }
-                                }
-                            }
+                            AppSwitch(Pal.wallpaper) { Pal.setWallpaper(ctx, it) }
                         }
 
                         // ---- the plan and the theaters (set on the welcome sheet, or here if it was skipped) ----
@@ -584,32 +486,6 @@ internal fun ProfileAvatar(photoUrl: String?, letter: Char, size: androidx.compo
     }
 }
 
-
-/** A preview of one look, with its name underneath. */
-@Composable
-private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.fillMaxWidth().height(86.dp).clip(RoundedCornerShape(16.dp))
-                .background(Brush.verticalGradient(Pal.backgroundOf(m)))
-                .border(if (selected) 2.dp else 0.5.dp, if (selected) T.primary else Hair, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            Box(
-                Modifier.padding(bottom = 10.dp, start = 14.dp, end = 14.dp).fillMaxWidth().height(32.dp).clip(RoundedCornerShape(10.dp))
-                    .background(Pal.cardOf(m)).border(0.5.dp, if (m == Mode.Light || (m == Mode.Sky && !Pal.sky.dark)) Color(0xFFDADAE5) else Color(0xFF3E4154), RoundedCornerShape(10.dp))
-            ) {
-                Box(Modifier.padding(start = 10.dp, top = 11.dp).width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(when (m) { Mode.Light -> Color(0xFFA87512); Mode.Sky -> Pal.sky.accent; else -> Color(0xFFE6B85C) }))
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(m.name, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) T.primary else Ink)
-            if (selected) { Spacer(Modifier.width(4.dp)); Icon(Icons.Default.Check, null, tint = T.primary, modifier = Modifier.size(15.dp)) }
-        }
-        Spacer(Modifier.height(4.dp))
-    }
-}
 
 /** The last check before an account goes. People who sign in with an email type their password; Google asks for itself. */
 @Composable
