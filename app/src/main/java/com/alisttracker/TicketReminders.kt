@@ -114,7 +114,7 @@ object TicketReminders {
         if (all.isEmpty()) return null
         val next = all.filter { it.at.isAfter(now) }.minByOrNull { it.at } ?: return "Tickets on sale now" to false
         val at = next.at.atZone(zone)
-        val what = when (next.part) { Part.ALL -> "Tickets"; Part.PREMIUM -> "Premium tickets"; Part.STANDARD -> "Standard tickets" }
+        val what = when (next.part) { Part.ALL -> "Tickets"; Part.PREMIUM -> "Premium"; Part.STANDARD -> "Standard" }
         return "$what on sale ${at.format(dayFmt)} · ${at.format(timeFmt)}" to true
     }
 

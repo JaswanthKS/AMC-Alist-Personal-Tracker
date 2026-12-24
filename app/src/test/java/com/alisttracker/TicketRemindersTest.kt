@@ -95,8 +95,8 @@ class TicketRemindersTest {
 
     @Test fun watchlistLineShowsTheNextSale() {
         val w = item(at("2027-01-06T09:00"), at("2027-01-12T09:00"))
-        assertEquals("Premium tickets on sale Wed, Jan 6 · 9:00 AM" to true, TicketReminders.line(w, now, et))
-        assertEquals("Standard tickets on sale Tue, Jan 12 · 9:00 AM" to true, TicketReminders.line(w, at("2027-01-07T09:00"), et))
+        assertEquals("Premium on sale Wed, Jan 6 · 9:00 AM" to true, TicketReminders.line(w, now, et))
+        assertEquals("Standard on sale Tue, Jan 12 · 9:00 AM" to true, TicketReminders.line(w, at("2027-01-07T09:00"), et))
         assertEquals("Tickets on sale now" to false, TicketReminders.line(w, at("2027-01-13T09:00"), et))
         assertNull(TicketReminders.line(item(null), now, et))
     }
