@@ -6,7 +6,7 @@
 
 ## Test plan
 - [ ] `./gradlew testDebugUnitTest` passes
-- [ ] Tried on a device or emulator (which one, and which theme)
+- [ ] Tried on a device or emulator (which one, and which look)
 
 ## Screenshots
-<!-- For UI changes: before and after, ideally on a light and a dark theme. -->
+<!-- For UI changes: before and after, ideally on both Light and Black. -->
