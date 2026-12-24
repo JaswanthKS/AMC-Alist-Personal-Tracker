@@ -2,7 +2,7 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the app's `versionName`.
 
-## [1.7.0] - Unreleased
+## [1.7.0] - 2026-12-24
 
 ### Added
 - **Ticket alerts on your Watchlist.** Tap Ticket alert on a movie and pick when its tickets go on sale. You get a notification the evening before, 15 minutes before, and when sales open. Tap it to open AMC.
