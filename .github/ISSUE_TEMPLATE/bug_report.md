@@ -16,7 +16,7 @@ A clear description of the problem.
 **Details**
 - App version (Settings → Help and about):
 - Phone and Android version:
-- Theme (Dark, Black, Light or Sky):
+- Look (Light or Black), and whether Wallpaper colors is on:
 
 **Screenshots**
 Optional. Please hide anything personal.

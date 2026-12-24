@@ -26,12 +26,14 @@ app/src/main/java/com/alisttracker/
     ├── Screens.kt         App shell, Log, Stats overview and the movie form
     ├── Stats.kt           Numbers behind the Stats pages
     ├── Insights.kt, MoreStats.kt, Concessions.kt, Charts.kt, MultiPerDay.kt, FormatFilter.kt
-    ├── Ties.kt            Ties in stats ("+N more" and the popup) and the visits popup behind bars and tiles
     │                      Sections of the Stats pages
+    ├── Ties.kt            Ties in stats ("+N more" and the popup) and the visits popup behind bars and tiles
+    ├── Sheet.kt, FormPickers.kt, Expressive.kt   Bottom sheets, the form's pickers and shared Material 3 pieces
     ├── Detail.kt          Movie page with the poster-colored fade
     ├── Rewind.kt, YearCard.kt, ShareCard.kt, Stub.kt   Year in review, share cards and ticket stubs
-    ├── Watchlist.kt, TicketSheet.kt, PosterPicker.kt, PosterTint.kt
-    └── Settings.kt, SignIn.kt
+    ├── Watchlist.kt, TicketSheet.kt   The watchlist and setting a ticket alert
+    ├── PosterPicker.kt, PosterTint.kt   Choosing a poster and taking colors from it
+    └── Settings.kt, SignIn.kt, Welcome.kt
 ```
 
 ## Data flow
@@ -50,4 +52,4 @@ Add one line to `Lists.kinds` in `data/Lists.kt`. The Lists tab, the movie form 
 
 ## Tests
 
-Unit tests live in `app/src/test` (`BillingTest`, `EmailRulesTest`, `ListsTest`, `RemindersTest`, `TicketRemindersTest`, `TiesAndStreaksTest`, `WeekAndRewatchTest`) and run with `./gradlew testDebugUnitTest`.
+Unit tests live in `app/src/test` (`BillingTest`, `CountsTest`, `EmailRulesTest`, `ListsTest`, `MarqueeTest`, `RemindersTest`, `ThemeTest`, `TicketRemindersTest`, `TiesAndStreaksTest`, `WeekAndRewatchTest`) and run with `./gradlew testDebugUnitTest`.

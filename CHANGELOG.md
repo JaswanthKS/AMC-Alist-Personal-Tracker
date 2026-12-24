@@ -42,7 +42,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Settings: Sign out is in one place, under Account and sync.
 - **The ticket popup follows your look.** Its buttons and the Classic and Paper tickets use your wallpaper or sky colors instead of always red and purple; without those, tickets are cinema red. The movie page no longer shows through behind the buttons, and the Share label is easier to read.
 
-## [1.5.0] - Unreleased
+## [1.5.0] - 2026-12-21
 
 ### Added
 - **Sign in with an email and password**, next to Continue with Google. New accounts confirm their email before the app opens, with a button to send the message again, and Forgot password emails a reset link. Movies are saved and synced exactly as with Google.
@@ -201,6 +201,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - Initial versions: movie log, savings tracking, ratings, filters, concessions, share card styles, a home screen widget and a privacy policy.
 
+[1.7.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.6.0...v1.7.0
+[1.6.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/JaswanthKS/AMC-Alist-Personal-Tracker/compare/v1.3.0...v1.3.1
