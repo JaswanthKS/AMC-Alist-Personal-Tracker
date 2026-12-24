@@ -51,7 +51,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 
 ### Stats
 - **Savings**: A-List value vs. membership cost, value per $1, and whether each month paid for itself.
-- **Five pages**: Overview, Money, Theaters, Habits and Films, so nothing is buried in one long scroll. Tapping Stats again scrolls back to the top.
+- **Five pages**: Overview, Money, Places, Habits and Films, so nothing is buried in one long scroll. Tapping Stats again scrolls back to the top.
 - **Breakdowns**: theaters, formats, languages, screens, average ticket by format, and a monthly heatmap.
 - **Habits and records**: streaks counted in A-List weeks (Friday to Thursday), busiest days, multi-movie days, year vs. year, and per-film stats.
 - **Ties**: when several movies, days or months share a record, the newest shows with "+N more", and a tap lists them all.
@@ -59,10 +59,11 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Membership**: payments added automatically each month, with an editable current price that never changes past entries.
 
 ### Sharing and extras
-- **Rewind**: year-in-review summary you can share as an image.
+- **Rewind**: any month or year in review, a full-screen story of your year, and a recap you can share as an image.
 - **Ticket stub**: shareable high-resolution card for any visit, in three styles (Classic, Poster, Paper).
 - **Movie detail**: poster, cast, rating and overview from TMDB, with a fade taken from the poster's colors on every look.
-- **Watchlist**: search TMDB, add movies, get release reminders and ticket on-sale alerts, and convert a title into a logged visit.
+- **Watchlist**: search TMDB, add movies, get release reminders, and convert a title into a logged visit.
+- **Ticket alerts**: set when a watchlist movie's tickets go on sale, or paste an announcement, and get a notification the evening before, 15 minutes before, and when sales open. Standard screens can have their own time.
 - **Reminders**: a "How was it?" notification after a booked show (showtime + ads + the movie's length), and a Wednesday reminder when the A-List week has no movie yet. Both can be turned off in Settings.
 - **Home screen widget**: this month's visits and savings at a glance.
 - **Backup and sync**: JSON backup and restore, styled Excel export, duplicate finder, and Google or email sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes.

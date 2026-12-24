@@ -42,7 +42,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Settings: Sign out is in one place, under Account and sync.
 - **The ticket popup follows your look.** Its buttons and the Classic and Paper tickets use your wallpaper or sky colors instead of always red and purple; without those, tickets are cinema red. The movie page no longer shows through behind the buttons, and the Share label is easier to read.
 
-## [1.5.0] - Unreleased
+## [1.5.0] - 2026-12-21
 
 ### Added
 - **Sign in with an email and password**, next to Continue with Google. New accounts confirm their email before the app opens, with a button to send the message again, and Forgot password emails a reset link. Movies are saved and synced exactly as with Google.
