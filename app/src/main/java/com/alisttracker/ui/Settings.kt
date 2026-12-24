@@ -312,8 +312,8 @@ fun SettingsScreen(vm: MainVM, movieCount: Int, onRefetch: () -> Unit, onOpenLis
                             }
                         }
                         SetCard {
-                            SetTitle("Watchlist releases")
-                            Text("Movies on your watchlist remind you the day before they open and on opening day.", fontSize = 13.sp, color = Muted)
+                            SetTitle("Watchlist")
+                            Text("Movies on your watchlist remind you the day before they open and on opening day. Tap Ticket alert on a movie to be reminded when its tickets go on sale.", fontSize = 13.sp, color = Muted)
                         }
                     }
                     else -> {

@@ -7,6 +7,7 @@ app/src/main/java/com/alisttracker/
 ├── MainActivity.kt        Entry point and MainVM, the one ViewModel that exposes data to the UI
 ├── MonthWidget.kt         Home screen widget (this month's visits and savings)
 ├── ReleaseReminders.kt    Watchlist release reminders, scheduled with WorkManager
+├── TicketReminders.kt     "Tickets on sale" alerts set on watchlist movies, scheduled with AlarmManager
 ├── Reminders.kt           "How was it?" rating prompts after booked shows and the Wednesday streak reminder
 ├── data/
 │   ├── Data.kt            Room entities (movies, watchlist, options, subscription payments), DAO and database
@@ -29,7 +30,7 @@ app/src/main/java/com/alisttracker/
     │                      Sections of the Stats pages
     ├── Detail.kt          Movie page with the poster-colored fade
     ├── Rewind.kt, YearCard.kt, ShareCard.kt, Stub.kt   Year in review, share cards and ticket stubs
-    ├── Watchlist.kt, PosterPicker.kt, PosterTint.kt
+    ├── Watchlist.kt, TicketSheet.kt, PosterPicker.kt, PosterTint.kt
     └── Settings.kt, SignIn.kt
 ```
 
@@ -49,4 +50,4 @@ Add one line to `Lists.kinds` in `data/Lists.kt`. The Lists tab, the movie form 
 
 ## Tests
 
-Unit tests live in `app/src/test` (`BillingTest`, `EmailRulesTest`, `ListsTest`, `RemindersTest`, `TiesAndStreaksTest`, `WeekAndRewatchTest`) and run with `./gradlew testDebugUnitTest`.
+Unit tests live in `app/src/test` (`BillingTest`, `EmailRulesTest`, `ListsTest`, `RemindersTest`, `TicketRemindersTest`, `TiesAndStreaksTest`, `WeekAndRewatchTest`) and run with `./gradlew testDebugUnitTest`.

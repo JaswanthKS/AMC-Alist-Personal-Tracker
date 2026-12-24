@@ -17,7 +17,7 @@
 
 ## Overview
 
-[Android build](app/build.gradle.kts) · **1.6.0** (code 21) · [Development changes](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md)
+[Android build](app/build.gradle.kts) · **1.7.0** (code 22) · [Development changes](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md)
 
 Built as a personal replacement for an Excel tracker. Log every visit, see how much the membership has paid for itself, and look back on your year in movies. Sign in with Google or an email and your data syncs to your own private cloud account, so it follows you across phones and works offline.
 
@@ -62,7 +62,7 @@ Built as a personal replacement for an Excel tracker. Log every visit, see how m
 - **Rewind**: year-in-review summary you can share as an image.
 - **Ticket stub**: shareable high-resolution card for any visit, in three styles (Classic, Poster, Paper).
 - **Movie detail**: poster, cast, rating and overview from TMDB, with a fade taken from the poster's colors on every look.
-- **Watchlist**: search TMDB, add movies, get release reminders, and convert a title into a logged visit.
+- **Watchlist**: search TMDB, add movies, get release reminders and ticket on-sale alerts, and convert a title into a logged visit.
 - **Reminders**: a "How was it?" notification after a booked show (showtime + ads + the movie's length), and a Wednesday reminder when the A-List week has no movie yet. Both can be turned off in Settings.
 - **Home screen widget**: this month's visits and savings at a glance.
 - **Backup and sync**: JSON backup and restore, styled Excel export, duplicate finder, and Google or email sign-in with automatic cloud sync (Firestore) and safeguards against bulk deletes.
@@ -90,7 +90,7 @@ Add images to docs/screenshots and list them here, for example:
 | UI | Jetpack Compose, Material 3 |
 | Storage | Room (on device) |
 | Sync | Firebase Authentication (Google, or email and password) and Firestore |
-| Background work | WorkManager (release, rating and streak reminders) |
+| Background work | WorkManager (release, rating and streak reminders), AlarmManager (ticket alerts) |
 | Images | Coil |
 | Movie data | TMDB API |
 | SDK | Min 26 (Android 8.0), target 36 |

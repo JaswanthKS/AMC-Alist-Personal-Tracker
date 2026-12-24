@@ -1,6 +1,6 @@
 # Privacy Policy – A-List Tracker
 
-_Last updated: December 21, 2026_
+_Last updated: December 24, 2026_
 
 A-List Tracker ("the app") is a personal movie-visit tracker. This policy explains what happens to your information.
 
@@ -13,7 +13,7 @@ A-List Tracker ("the app") is a personal movie-visit tracker. This policy explai
 
 ## Data stored on your device
 
-The app stores the movie visits you enter (title, date, showtime, theater, screen, format, language, ticket price and fees, notes, star rating, collectibles, and concession items with their cost and payment type), your watchlist, your lists (such as theaters and formats), your membership price, charge day and payment amounts, and your app settings. The app never asks for card numbers. A copy is kept in your account (see below), including custom posters you picked and your background color. Your light or dark theme and reminder settings stay on the phone. It is otherwise only shared if you choose to back it up or export it. The optional home screen widget shows a summary of this data on your home screen and does not send it anywhere.
+The app stores the movie visits you enter (title, date, showtime, theater, screen, format, language, ticket price and fees, notes, star rating, collectibles, and concession items with their cost and payment type), your watchlist (with any ticket on-sale times you set), your lists (such as theaters and formats), your membership price, charge day and payment amounts, and your app settings. The app never asks for card numbers. A copy is kept in your account (see below), including custom posters you picked and your background color. Your light or dark theme and reminder settings stay on the phone. It is otherwise only shared if you choose to back it up or export it. The optional home screen widget shows a summary of this data on your home screen and does not send it anywhere.
 
 ## Third-party services
 

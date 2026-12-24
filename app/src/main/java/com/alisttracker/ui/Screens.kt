@@ -162,6 +162,8 @@ private fun AppContent(vm: MainVM) {
         val movies by vm.movies.collectAsState()
         val watchlist by vm.watchlist.collectAsState()
         var logging by remember { mutableStateOf<com.alisttracker.data.WatchItem?>(null) }
+        var ticketFor by remember { mutableStateOf<com.alisttracker.data.WatchItem?>(null) }   // setting when its tickets go on sale
+        val askToNotify = rememberAskToNotify { vm.checkTickets() }
         val subs by vm.subs.collectAsState()
         val options by vm.options.collectAsState()
         var tab by remember { mutableIntStateOf(0) }
@@ -191,7 +193,7 @@ private fun AppContent(vm: MainVM) {
         var welcomeDone by remember { mutableStateOf(prefs.getBoolean("welcome_done", false)) }
         val showWelcome = !welcomeDone && firstSyncDone && movies.isEmpty() && options.none { it.type == OptType.THEATER }
         // a sheet's scrim darkens the status bar, so its icons turn light while one is open
-        val sheetUp = adding || editing != null || logging != null || logState.sheetOpen || showWelcome
+        val sheetUp = adding || editing != null || logging != null || ticketFor != null || logState.sheetOpen || showWelcome
         // the Log's artwork runs behind the status bar and is darkened there; the story's pages are bright
         val darkIcons = story != null || (Pal.light && detailId == null && !sheetUp && !(tab == 0 && logState.heroUp))
         SideEffect {
@@ -222,7 +224,7 @@ private fun AppContent(vm: MainVM) {
                 modifier = Modifier.fillMaxSize().appBackdrop().then(if (tab == 0) Modifier else Modifier.statusBarsPadding())
             ) {
                 when (tab) {
-                    0 -> LogScreen("Movie Log", movies, watchlist, vm, onLogWatch = { logging = it }, scrollToTop = logTap, onSettings = { showSettings = true }, state = logState, onAdd = { adding = true }) { detailId = it.id }
+                    0 -> LogScreen("Movie Log", movies, watchlist, vm, onLogWatch = { logging = it }, onTicketAlert = { ticketFor = it }, scrollToTop = logTap, onSettings = { showSettings = true }, state = logState, onAdd = { adding = true }) { detailId = it.id }
                     // the movie page opens over Stats, so back returns to the same stats page and spot
                     1 -> DashboardScreen(movies, subs, options, vm, scrollToTop = statsTap) { detailId = it.id }
                     2 -> RewindScreen(movies, subs, vm, Pal.rewind, onStory = { story = it }) { detailId = it.id }
@@ -253,6 +255,14 @@ private fun AppContent(vm: MainVM) {
         }
 
         if (logState.sheetOpen && tab == 0) FilterSheet(logState, movies)
+
+        ticketFor?.let { w ->
+            TicketSheet(w, onDismiss = { ticketFor = null }, onSave = { first, second ->
+                vm.setSale(w, first, second)
+                ticketFor = null
+                if (first > 0) askToNotify()
+            })
+        }
 
         if (showSettings) SettingsScreen(
             vm = vm, movieCount = movies.size,
@@ -358,7 +368,7 @@ internal fun scopedVisits(movies: List<Movie>, scope: Int): List<Movie> = movies
 private class MonthGroup(val month: String, val visits: List<Movie>, val total: Double)
 
 @Composable
-fun LogScreen(title: String, movies: List<Movie>, watch: List<com.alisttracker.data.WatchItem>, vm: MainVM, onLogWatch: (com.alisttracker.data.WatchItem) -> Unit, scrollToTop: Int = 0, onSettings: () -> Unit = {}, state: LogState = remember { LogState() }, onAdd: () -> Unit = {}, onClick: (Movie) -> Unit) {
+fun LogScreen(title: String, movies: List<Movie>, watch: List<com.alisttracker.data.WatchItem>, vm: MainVM, onLogWatch: (com.alisttracker.data.WatchItem) -> Unit, onTicketAlert: (com.alisttracker.data.WatchItem) -> Unit, scrollToTop: Int = 0, onSettings: () -> Unit = {}, state: LogState = remember { LogState() }, onAdd: () -> Unit = {}, onClick: (Movie) -> Unit) {
     val listState = state.listState
     LaunchedEffect(scrollToTop) {
         if (scrollToTop > state.topTaps) { state.topTaps = scrollToTop; listState.animateScrollToItem(0) }
@@ -409,7 +419,7 @@ fun LogScreen(title: String, movies: List<Movie>, watch: List<com.alisttracker.d
             scope, { state.scope = it }, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), fontSize = 13)
     }
     if (scope == 2) {
-        Column(Modifier.fillMaxSize()) { plainTitle(); scopes(); WatchlistPane(watch, vm, onLogWatch) }
+        Column(Modifier.fillMaxSize()) { plainTitle(); scopes(); WatchlistPane(watch, vm, onLogWatch, onTicketAlert) }
         return
     }
     Box(Modifier.fillMaxSize()) {
