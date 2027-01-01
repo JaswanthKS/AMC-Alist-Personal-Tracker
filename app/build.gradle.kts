@@ -85,7 +85,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     // Google sign-in + cloud sync (Firebase Auth and Firestore)
     implementation(platform("com.google.firebase:firebase-bom:33.13.0"))
